@@ -313,14 +313,16 @@
  *
  * @details
  * `DynamicBuffer` is a concrete subclass of `sjson::Buffer` backed by any
- * STL-compatible container (default: `std::vector<char, PSRAMAllocator<char>>`
- * which routes to ESP32 SPIRAM/PSRAM).  The buffer grows automatically as
- * content is written and always maintains at least `ExpandSize` (default 256)
- * bytes of contiguous spare capacity for zero-copy printf callbacks.
+ * STL-compatible container (default: `std::vector<char, DefaultAllocator<char>>`,
+ * which routes to ESP32 SPIRAM/PSRAM when built under ESP-IDF with `CONFIG_SPIRAM`
+ * enabled, or `std::allocator<char>` elsewhere; define `SJSON_NO_PSRAM` to opt out).
+ * The buffer grows automatically as content is written and always maintains at least
+ * `ExpandSize` (default 256) bytes of contiguous spare capacity for zero-copy printf
+ * callbacks.
  *
  * Template parameters:
  * - **`Container`** — the backing storage type (must expose `.data()`,
- *   `.size()`, `.resize()`).  Defaults to `std::vector<char, PSRAMAllocator<char>>`.
+ *   `.size()`, `.resize()`).  Defaults to `std::vector<char, DefaultAllocator<char>>`.
  * - **`ExpandSize`** — minimum spare capacity maintained for in-place
  *   expansion; defaults to 256.
  *
@@ -328,8 +330,8 @@
  * `bad()`, plus **`container()`** to `std::move` out the backing storage.
  *
  * @code{.cpp}
- * // Default — routes to PSRAM via PSRAMAllocator
- * sjson::DynamicBuffer<> psram_buf;
+ * // Default — routes to PSRAM on ESP-IDF + CONFIG_SPIRAM, or standard heap elsewhere
+ * sjson::DynamicBuffer<> dyn_buf;
  *
  * // Explicit std::vector on the standard heap
  * sjson::DynamicBuffer<std::vector<char>> heap_buf;

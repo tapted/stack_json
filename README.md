@@ -25,6 +25,38 @@ StackJson flips the model:
 
 ---
 
+## 📦 Integration
+
+### CMake (`FetchContent`)
+
+```cmake
+include(FetchContent)
+FetchContent_Declare(
+    stack_json
+    GIT_REPOSITORY https://github.com/tapted/stack_json.git
+    GIT_TAG        main
+)
+FetchContent_MakeAvailable(stack_json)
+
+target_link_libraries(my_app PRIVATE stack_json::stack_json)
+```
+
+`stack_json::stack_json` requires C++26 (`cxx_std_26`) and automatically disables tests when included as a subproject.
+
+### ESP-IDF Component
+
+Add `stack_json` via `idf_component.yml`, as a git submodule under `components/` or `EXTRA_COMPONENT_DIRS`, and list `stack_json` in your component's `REQUIRES`:
+
+```yaml
+dependencies:
+  stack_json:
+    git: https://github.com/tapted/stack_json.git
+```
+
+Under ESP-IDF builds with `CONFIG_SPIRAM` enabled, `sjson::DynamicBuffer<>` automatically routes allocations to PSRAM via `heap_caps_malloc(..., MALLOC_CAP_SPIRAM)`. Define `SJSON_NO_PSRAM` to opt out and use `std::allocator<char>`.
+
+---
+
 ## 🛠️ Usage Examples: Generation
 
 StackJson allows you to declaratively build JSON payloads that mirror the final output structure. See [Migrating from ArduinoJson to StackJson](./migrating_from_arduino_json.md) for a side-by-side comparison.

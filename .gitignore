@@ -1,0 +1,5 @@
+build/
+tests/build/
+trace.json.gz
+.vscode/
+compile_commands.json

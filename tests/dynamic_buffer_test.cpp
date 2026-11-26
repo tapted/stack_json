@@ -19,3 +19,12 @@ TEST(DynamicBufferTest, GrowsAsNeeded) {
   EXPECT_STREQ(raw_buffer.c_str(),
                R"({"system":"espuck","wifi":{"ssid":"Home_Network","rssi":-65},"flags":[1,2]})");
 }
+
+TEST(DynamicBufferTest, DefaultAllocatorWorks) {
+  auto doc = stack_json(node("ok", true), node("count", 42));
+
+  DynamicBuffer<> buf;
+  doc.emit(buf);
+
+  EXPECT_STREQ(buf.c_str(), R"({"ok":true,"count":42})");
+}

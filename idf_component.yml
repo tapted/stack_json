@@ -1,0 +1,7 @@
+version: "0.1.0"
+description: "Zero-heap, zero-copy, strictly-typed C++26 JSON library for embedded and desktop systems."
+url: "https://github.com/tapted/stack_json"
+repository: "https://github.com/tapted/stack_json.git"
+license: "Apache-2.0"
+dependencies:
+  idf: ">=5.0"

@@ -5,17 +5,81 @@
 #include <string_view>
 #include <vector>
 
-#include "espbase/psram_allocator.h"
 #include "stack_json/buffer.hpp"
 
+#if __has_include(<sdkconfig.h>)
+#include <sdkconfig.h>
+#endif
+
+#if !defined(SJSON_NO_PSRAM) && defined(ESP_PLATFORM) && defined(CONFIG_SPIRAM) && \
+    __has_include(<esp_heap_caps.h>)
+#define SJSON_USE_PSRAM_ALLOCATOR 1
+#include <cstddef>
+#include <esp_err.h>
+#include <esp_heap_caps.h>
+#else
+#define SJSON_USE_PSRAM_ALLOCATOR 0
+#include <memory>
+#endif
+
 namespace sjson {
+
+#if SJSON_USE_PSRAM_ALLOCATOR
+/**
+ * @brief STL-compatible allocator routing allocations to ESP32 SPIRAM/PSRAM.
+ *
+ * @details Automatically selected as `DefaultAllocator<T>` under ESP-IDF when
+ * `CONFIG_SPIRAM` is enabled and `<esp_heap_caps.h>` is available. Define
+ * `SJSON_NO_PSRAM` to opt out and use `std::allocator<T>` instead.
+ */
+template <typename T>
+struct PsramAllocator {
+  using value_type = T;
+
+  PsramAllocator() = default;
+  template <class U>
+  constexpr PsramAllocator(const PsramAllocator<U>&) noexcept {}
+
+  T* allocate(std::size_t n) {
+    if (n > std::size_t(-1) / sizeof(T)) {
+      ESP_ERROR_CHECK(ESP_ERR_INVALID_SIZE);
+    }
+
+    if (auto* p = static_cast<T*>(heap_caps_malloc(n * sizeof(T), MALLOC_CAP_SPIRAM))) {
+      return p;
+    }
+
+    ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
+    return nullptr;
+  }
+
+  void deallocate(T* p, std::size_t) noexcept { heap_caps_free(p); }
+};
+
+template <class T, class U>
+bool operator==(const PsramAllocator<T>&, const PsramAllocator<U>&) noexcept {
+  return true;
+}
+
+template <class T, class U>
+bool operator!=(const PsramAllocator<T>&, const PsramAllocator<U>&) noexcept {
+  return false;
+}
+
+template <typename T>
+using DefaultAllocator = PsramAllocator<T>;
+#else
+template <typename T>
+using DefaultAllocator = std::allocator<T>;
+#endif
 
 /**
  * @brief Heap/PSRAM-backed dynamically-growing output buffer.
  *
  * @details Implements the `Buffer` interface on top of a contiguous STL-compatible
- * container (defaulting to `std::vector<char, PSRAMAllocator<char>>` on ESP32, or
- * `std::vector<char>` on standard heap).
+ * container (defaulting to `std::vector<char, DefaultAllocator<char>>`, which uses
+ * `PsramAllocator<char>` on ESP-IDF builds with `CONFIG_SPIRAM` enabled, and
+ * `std::allocator<char>` everywhere else).
  *
  * The buffer maintains a "watermark" of at least @p ExpandSize free bytes at the
  * end of the container whenever `get_write_span()` is called. This guarantees
@@ -23,15 +87,16 @@ namespace sjson {
  * JSON escaping without out-of-bounds writes.
  *
  * @tparam Container Contiguous byte container type supporting `resize()`, `data()`,
- *                   `size()`, and `begin()`. Defaults to `std::vector<char, PSRAMAllocator<char>>`.
+ *                   `size()`, and `begin()`. Defaults to
+ *                   `std::vector<char, DefaultAllocator<char>>`.
  * @tparam ExpandSize Minimum free-space watermark (in bytes) maintained at the tail
  *                    for `get_write_span()`. Defaults to 256 bytes.
  *
  * @code{.cpp}
- * // Default — routes to ESP32 PSRAM using PSRAMAllocator
- * sjson::DynamicBuffer<> psram_buf;
+ * // Default — uses ESP32 PSRAM under ESP-IDF + CONFIG_SPIRAM, or standard heap elsewhere
+ * sjson::DynamicBuffer<> dyn_buf;
  *
- * // Or use standard heap allocation
+ * // Or force standard heap allocation explicitly
  * sjson::DynamicBuffer<std::vector<char>> heap_buf;
  *
  * auto doc = sjson::stack_json(
@@ -41,11 +106,11 @@ namespace sjson {
  *     })
  * );
  *
- * doc.emit(psram_buf);
- * mqtt_client.publish(psram_buf.c_str());
+ * doc.emit(dyn_buf);
+ * mqtt_client.publish(dyn_buf.c_str());
  * @endcode
  */
-template <typename Container = std::vector<char, PSRAMAllocator<char>>,
+template <typename Container = std::vector<char, DefaultAllocator<char>>,
           std::size_t ExpandSize = 256>
 class DynamicBuffer : public Buffer {
   Container buffer_;

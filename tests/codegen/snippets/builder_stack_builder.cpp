@@ -1,4 +1,5 @@
 #include "stack_json/builder.hpp"
+#include "stack_json/generate.hpp"
 
 // Builder merging multiple documents using StackBuilder
 __attribute__((noinline))
