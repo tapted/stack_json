@@ -1,4 +1,4 @@
-#include "espbase/stack_json/pretty_buffer.hpp"
+#include "stack_json/pretty_buffer.hpp"
 
 void sjson::PrettyBuffer::write_indent() {
   for (uint8_t i = 0; i < depth_ * indent_size_; ++i) {

@@ -9,9 +9,9 @@
 #include <string_view>
 #include <vector>
 
-#include "espbase/stack_json/buffer.hpp"
-#include "espbase/stack_json/generate.hpp"
-#include "espbase/stack_json/parse.hpp"
+#include "stack_json/buffer.hpp"
+#include "stack_json/generate.hpp"
+#include "stack_json/parse.hpp"
 
 namespace sjson::perf {
 

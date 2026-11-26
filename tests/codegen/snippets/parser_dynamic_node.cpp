@@ -1,5 +1,5 @@
 #include <string_view>
-#include "espbase/stack_json/parse.hpp"
+#include "stack_json/parse.hpp"
 
 // DynamicNode binding and dynamic extraction via >> and as<T>()
 __attribute__((noinline))

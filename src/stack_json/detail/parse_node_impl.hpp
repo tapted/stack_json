@@ -6,9 +6,9 @@
 #include <tuple>
 #include <utility>
 
-#include "espbase/stack_json/detail/parse_node_base.hpp"
-#include "espbase/stack_json/detail/parser_impl.hpp"
-#include "espbase/stack_json/path.hpp"
+#include "stack_json/detail/parse_node_base.hpp"
+#include "stack_json/detail/parser_impl.hpp"
+#include "stack_json/path.hpp"
 
 namespace sjson {
 

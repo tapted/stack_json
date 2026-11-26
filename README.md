@@ -30,10 +30,10 @@ StackJson flips the model:
 StackJson allows you to declaratively build JSON payloads that mirror the final output structure. See [Migrating from ArduinoJson to StackJson](./migrating_from_arduino_json.md) for a side-by-side comparison.
 
 ### The Basics
-Paths can be defined inline or stored as variables for clean grouping. Include `"espbase/stack_json/generate.hpp"` for generation only, `"espbase/stack_json/parse.hpp"` for parsing only, or `"espbase/stack_json/json.hpp"` for both (with convenience `using` declarations).
+Paths can be defined inline or stored as variables for clean grouping. Include `"stack_json/generate.hpp"` for generation only, `"stack_json/parse.hpp"` for parsing only, or `"stack_json/json.hpp"` for both (with convenience `using` declarations).
 
 ```cpp
-#include "espbase/stack_json/json.hpp"
+#include "stack_json/json.hpp"
 
 using namespace sjson;
 

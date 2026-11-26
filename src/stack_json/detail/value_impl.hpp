@@ -5,9 +5,9 @@
 #include <type_traits>
 #include <utility>
 
-#include "espbase/stack_json/array_emitter.hpp"
-#include "espbase/stack_json/buffer.hpp"
-#include "espbase/stack_json/printer.hpp"
+#include "stack_json/array_emitter.hpp"
+#include "stack_json/buffer.hpp"
+#include "stack_json/printer.hpp"
 
 namespace sjson {
 

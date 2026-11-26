@@ -445,12 +445,12 @@ def main():
 
     script_dir = Path(__file__).resolve().parent
     snippets_dir = script_dir / "snippets"
-    espbase_src = script_dir.parents[3] / "src"
-    stack_json_src = espbase_src / "espbase" / "stack_json"
-    emulated_inc = script_dir.parents[3] / "emulated" / "esp-idf" / "include"
+    repo_root = script_dir.parents[1]
+    src_dir = repo_root / "src"
+    stack_json_src = src_dir / "stack_json"
 
     if not args.build_dir:
-        build_dir = script_dir.parents[2] / "build" / "codegen"
+        build_dir = repo_root / "build" / "codegen"
     else:
         build_dir = Path(args.build_dir)
         if not build_dir.name == "codegen":
@@ -470,7 +470,7 @@ def main():
     objdump = find_tool("llvm-objdump", compiler)
     nm = find_tool("llvm-nm", compiler)
 
-    include_dirs = [espbase_src, emulated_inc]
+    include_dirs = [src_dir]
 
     snippet_files = sorted(snippets_dir.glob("*.cpp"))
     if args.snippet:

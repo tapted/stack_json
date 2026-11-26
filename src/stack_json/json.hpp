@@ -4,8 +4,8 @@
 // The using-declarations below are intentional for Arduino/embedded projects
 // that want unqualified sjson names. Do NOT include this header inside the
 // library itself — use the specific headers instead.
-#include "espbase/stack_json/generate.hpp"
-#include "espbase/stack_json/parse.hpp"
+#include "stack_json/generate.hpp"
+#include "stack_json/parse.hpp"
 
 using sjson::bind;
 using sjson::bind_unknown;

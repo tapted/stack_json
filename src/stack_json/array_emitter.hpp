@@ -2,7 +2,7 @@
 
 #include <utility>
 
-#include "espbase/stack_json/buffer.hpp"
+#include "stack_json/buffer.hpp"
 
 namespace sjson {
 

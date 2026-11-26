@@ -3,8 +3,8 @@
 #include <span>
 #include <tuple>
 
-#include "espbase/stack_json/array_emitter.hpp"
-#include "espbase/stack_json/detail/node_impl.hpp"
+#include "stack_json/array_emitter.hpp"
+#include "stack_json/detail/node_impl.hpp"
 
 namespace sjson {
 

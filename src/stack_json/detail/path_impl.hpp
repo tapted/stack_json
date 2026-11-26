@@ -3,7 +3,7 @@
 #include <array>
 #include <string>  // for a static_assert..
 
-#include "espbase/stack_json/path.hpp"
+#include "stack_json/path.hpp"
 
 namespace sjson {
 

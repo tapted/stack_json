@@ -19,7 +19,7 @@
  * ## Quick-start
  *
  * @code{.cpp}
- * #include "espbase/stack_json/generate.hpp"
+ * #include "stack_json/generate.hpp"
  *
  * int battery = 98;
  * auto device = sjson::path("device");
@@ -421,16 +421,16 @@
 #include <type_traits>
 #include <utility>
 
-#include "espbase/stack_json/array_emitter.hpp"
-#include "espbase/stack_json/buffer.hpp"
-#include "espbase/stack_json/builder.hpp"
-#include "espbase/stack_json/detail/document_impl.hpp"
-#include "espbase/stack_json/detail/node_impl.hpp"
-#include "espbase/stack_json/detail/value_impl.hpp"
-#include "espbase/stack_json/dynamic_buffer.hpp"
-#include "espbase/stack_json/path.hpp"
-#include "espbase/stack_json/pretty_buffer.hpp"
-#include "espbase/stack_json/printer.hpp"
+#include "stack_json/array_emitter.hpp"
+#include "stack_json/buffer.hpp"
+#include "stack_json/builder.hpp"
+#include "stack_json/detail/document_impl.hpp"
+#include "stack_json/detail/node_impl.hpp"
+#include "stack_json/detail/value_impl.hpp"
+#include "stack_json/dynamic_buffer.hpp"
+#include "stack_json/path.hpp"
+#include "stack_json/pretty_buffer.hpp"
+#include "stack_json/printer.hpp"
 
 namespace sjson {
 

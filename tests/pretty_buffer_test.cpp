@@ -1,8 +1,8 @@
-#include "espbase/stack_json/pretty_buffer.hpp"
+#include "stack_json/pretty_buffer.hpp"
 
 #include <gtest/gtest.h>
 
-#include "espbase/stack_json/generate.hpp"
+#include "stack_json/generate.hpp"
 
 using namespace sjson;
 

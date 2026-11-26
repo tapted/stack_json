@@ -1,8 +1,8 @@
-#include "espbase/stack_json/builder.hpp"
+#include "stack_json/builder.hpp"
 
 #include <gtest/gtest.h>
 
-#include "espbase/stack_json/generate.hpp"
+#include "stack_json/generate.hpp"
 
 using namespace sjson;
 

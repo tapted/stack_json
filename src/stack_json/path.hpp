@@ -52,7 +52,7 @@ class PathBase {
 }  // namespace sjson
 
 // Pull in StaticPath, PathView, and sjson::detail::safe_string_view
-#include "espbase/stack_json/detail/path_impl.hpp"
+#include "stack_json/detail/path_impl.hpp"
 
 namespace sjson {
 

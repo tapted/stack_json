@@ -12,7 +12,7 @@ Following the implementation of `stream_array(...)` and `ArrayEmitter`, we estab
 |:---|:---|:---|
 | **`samply`** | `--samply`, `--save-trace` in `run_perf.py` | ETW kernel sampling and interactive browser flamegraph visualization. |
 | **PDB Symbols** | `-gcodeview -Wl,--pdb=...` in `CMakeLists.txt` | Emits full CodeView PDB debug symbols on Windows so `samply` and Firefox Profiler can resolve exact function names, namespaces, and source lines. |
-| **`inspect_trace.py`** | Standalone offline CLI in `tests/espbase/stack_json/perf/` | Parses Firefox Profiler / samply trace archives (`trace.json.gz`), calculating exclusive self-time, inclusive total time, and call trees without needing the browser UI. |
+| **`inspect_trace.py`** | Standalone offline CLI in `tests/perf/` | Parses Firefox Profiler / samply trace archives (`trace.json.gz`), calculating exclusive self-time, inclusive total time, and call trees without needing the browser UI. |
 | **`llvm-cov` / `llvm-profdata`** | `--hotspots` in `run_perf.py` | Source-level execution counting producing browsable line-by-line HTML reports. |
 | **Benchmark Suite** | `run_perf.py` | Automated in-memory benchmarking across 5 workloads with diffing vs baseline. |
 | **Codegen & Bloat Suite** | `run_codegen.py` | Verifies 0 B template bloat across 16 snippets, and tracks complete dead-code-eliminated (DCE) linked binary footprints against CRT baselines. |
@@ -20,20 +20,20 @@ Following the implementation of `stream_array(...)` and `ArrayEmitter`, we estab
 ### Profiling Workflows
 ```powershell
 # 1. Run standard performance benchmark suite
-python tests/espbase/stack_json/perf/run_perf.py --mb 100 --iterations 3
+python tests/perf/run_perf.py --mb 100 --iterations 3
 
 # 2. Record interactive flamegraph under samply (requires Admin terminal on Windows)
-python tests/espbase/stack_json/perf/run_perf.py --samply --filter primitives
+python tests/perf/run_perf.py --samply --filter primitives
 
 # 3. Offline trace analysis (terminal self-time & call-tree inspection)
-python tests/espbase/stack_json/perf/inspect_trace.py trace.json.gz --top 20 --filter sjson
+python tests/perf/inspect_trace.py trace.json.gz --top 20 --filter sjson
 
 # 4. Generate line-level HTML hotspot report
-python tests/espbase/stack_json/perf/run_perf.py --hotspots --mb 10 --iterations 1 --filter primitives
-# Report generated at: tests/build/perf/html_hotspots/index.html
+python tests/perf/run_perf.py --hotspots --mb 10 --iterations 1 --filter primitives
+# Report generated at: build/perf/html_hotspots/index.html
 
 # 5. Measure template bloat and complete linked DCE binary footprints
-python tests/espbase/stack_json/codegen/run_codegen.py --diff
+python tests/codegen/run_codegen.py --diff
 ```
 
 ---

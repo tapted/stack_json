@@ -2,7 +2,7 @@
 
 #include <string_view>
 
-#include "espbase/stack_json/path.hpp"
+#include "stack_json/path.hpp"
 
 namespace sjson {
 

@@ -1,4 +1,4 @@
-#include "espbase/stack_json/generate.hpp"
+#include "stack_json/generate.hpp"
 
 #include <gtest/gtest.h>
 

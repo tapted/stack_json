@@ -78,9 +78,8 @@ def run_samply(args, exe_path: Path):
     sys.exit(proc.returncode)
 
 
-def run_hotspots(args, script_dir: Path, repo_tests_dir: Path):
-    espbase_src = repo_tests_dir.parent / "src"
-    emulated_idf = repo_tests_dir.parent / "emulated" / "esp-idf" / "include"
+def run_hotspots(args, script_dir: Path, repo_root: Path):
+    src_dir = repo_root / "src"
     perf_out_dir = args.build_dir / "perf"
     perf_out_dir.mkdir(parents=True, exist_ok=True)
     instrumented_exe = perf_out_dir / ("stack_json_perf_instrumented.exe" if os.name == "nt" else "stack_json_perf_instrumented")
@@ -98,13 +97,13 @@ def run_hotspots(args, script_dir: Path, repo_tests_dir: Path):
         str(clang_bin),
         "-std=gnu++26", "-O3", "-g", "-fno-omit-frame-pointer",
         "-fprofile-instr-generate", "-fcoverage-mapping", "-DNDEBUG",
-        f"-I{espbase_src}", f"-I{emulated_idf}",
+        f"-I{src_dir}",
         str(script_dir / "perf_main.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "buffer.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "document.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "parser.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "pretty_buffer.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "printer.cpp"),
+        str(src_dir / "stack_json" / "buffer.cpp"),
+        str(src_dir / "stack_json" / "document.cpp"),
+        str(src_dir / "stack_json" / "parser.cpp"),
+        str(src_dir / "stack_json" / "pretty_buffer.cpp"),
+        str(src_dir / "stack_json" / "printer.cpp"),
         "-o", str(instrumented_exe)
     ]
     res = subprocess.run(compile_cmd)
@@ -132,9 +131,9 @@ def run_hotspots(args, script_dir: Path, repo_tests_dir: Path):
 
     print(f"Generating line-level HTML report in: {html_out_dir}...")
     cov_sources = [
-        str(espbase_src / "espbase" / "stack_json" / "document.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "parser.cpp"),
-        str(espbase_src / "espbase" / "stack_json" / "buffer.cpp"),
+        str(src_dir / "stack_json" / "document.cpp"),
+        str(src_dir / "stack_json" / "parser.cpp"),
+        str(src_dir / "stack_json" / "buffer.cpp"),
     ]
     subprocess.run([
         str(cov_bin), "show", str(instrumented_exe),
@@ -150,10 +149,10 @@ def run_hotspots(args, script_dir: Path, repo_tests_dir: Path):
 
 def main():
     script_dir = Path(__file__).resolve().parent
-    repo_tests_dir = script_dir.parent.parent.parent  # tests/
+    repo_root = script_dir.parents[1]
 
     parser = argparse.ArgumentParser(description="stack_json Performance Benchmark Runner")
-    parser.add_argument("--build-dir", type=Path, default=repo_tests_dir / "build",
+    parser.add_argument("--build-dir", type=Path, default=repo_root / "build",
                         help="Path to CMake build directory containing stack_json_perf executable")
     parser.add_argument("--mb", type=int, default=100,
                         help="Target corpus RAM size per workload in megabytes (default: 100)")
@@ -175,14 +174,14 @@ def main():
     args = parser.parse_args()
 
     if args.hotspots:
-        run_hotspots(args, script_dir, repo_tests_dir)
+        run_hotspots(args, script_dir, repo_root)
 
     exe_name = "stack_json_perf.exe" if os.name == "nt" else "stack_json_perf"
     exe_path = args.build_dir / exe_name
 
     if not exe_path.is_file():
-        # Try Debug/Release subdirectories
-        for sub in ["Release", "Debug", "RelWithDebInfo"]:
+        # Try tests/ and Debug/Release subdirectories
+        for sub in ["tests", "Release", "Debug", "RelWithDebInfo", "tests/Release", "tests/Debug"]:
             candidate = args.build_dir / sub / exe_name
             if candidate.is_file():
                 exe_path = candidate
@@ -190,7 +189,7 @@ def main():
 
     if not exe_path.is_file():
         print(f"Error: Could not find benchmark executable at: {exe_path}", file=sys.stderr)
-        print("Please build it first with: ninja -C tests/build stack_json_perf", file=sys.stderr)
+        print("Please build it first with: cmake --build build --target stack_json_perf", file=sys.stderr)
         sys.exit(1)
 
     if args.samply:

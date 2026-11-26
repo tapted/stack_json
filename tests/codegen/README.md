@@ -10,7 +10,7 @@ This document summarizes the goals, methodology, optimization milestones, archit
 - **Embedded Target Focus:** Designed for microcontrollers (ESP32, ESP-IDF) where instruction flash and I-cache lines are constrained.
 - **Constraints:**
   - Zero breaking changes to the public-facing API (`sjson::json_parser`, `sjson::bind`, `sjson::stack_json`, `sjson::node`, `sjson::node_if`, `sjson::path`, etc.).
-  - All unit tests in `espbase_tests.exe` (63 tests across 12 test suites) must pass cleanly.
+  - All unit tests in `stack_json_tests.exe` (63 tests across 12 test suites) must pass cleanly.
   - Release compilation uses `-std=gnu++26 -Os -ffunction-sections -fdata-sections -fno-rtti`.
   - Three-tier representative measurement via an automated 16-snippet corpus covering typical production usage patterns:
     1. **Isolated Template Call-Site Bloat:** Section bytes generated in snippet object files (`.o`).
