@@ -1,9 +1,9 @@
 {
   "corpus": {
     "template_total": 8072,
-    "linked_net_text": 13856,
+    "linked_net_text": 13888,
     "linked_net_rodata": 3068,
-    "linked_net_total": 16924,
+    "linked_net_total": 16956,
     "filesize": 31744
   },
   "library": {
@@ -13,19 +13,19 @@
       "total": 1037
     },
     "document": {
-      "text": 2887,
+      "text": 2905,
       "rodata": 30,
-      "total": 2917
+      "total": 2935
     },
     "parser": {
-      "text": 4961,
+      "text": 4968,
       "rodata": 405,
-      "total": 5366
+      "total": 5373
     },
     "pretty_buffer": {
-      "text": 879,
+      "text": 973,
       "rodata": 94,
-      "total": 973
+      "total": 1067
     },
     "printer": {
       "text": 765,
@@ -41,9 +41,9 @@
         "total": 701
       },
       "linked": {
-        "net_text": 3312,
+        "net_text": 3280,
         "net_rodata": 424,
-        "net_total": 3736
+        "net_total": 3704
       }
     },
     "builder_conditional": {
@@ -53,9 +53,9 @@
         "total": 349
       },
       "linked": {
-        "net_text": 3072,
+        "net_text": 3040,
         "net_rodata": 384,
-        "net_total": 3456
+        "net_total": 3424
       }
     },
     "builder_nested_doc": {
@@ -65,9 +65,9 @@
         "total": 632
       },
       "linked": {
-        "net_text": 3280,
+        "net_text": 3232,
         "net_rodata": 480,
-        "net_total": 3760
+        "net_total": 3712
       }
     },
     "builder_nested_paths": {
@@ -77,9 +77,9 @@
         "total": 384
       },
       "linked": {
-        "net_text": 2992,
+        "net_text": 2960,
         "net_rodata": 388,
-        "net_total": 3380
+        "net_total": 3348
       }
     },
     "builder_primitive_multi": {
@@ -89,9 +89,9 @@
         "total": 651
       },
       "linked": {
-        "net_text": 4016,
-        "net_rodata": 572,
-        "net_total": 4588
+        "net_text": 4032,
+        "net_rodata": 580,
+        "net_total": 4612
       }
     },
     "builder_primitive_scalar": {
@@ -101,9 +101,9 @@
         "total": 183
       },
       "linked": {
-        "net_text": 2848,
+        "net_text": 2816,
         "net_rodata": 324,
-        "net_total": 3172
+        "net_total": 3140
       }
     },
     "builder_stack_builder": {
@@ -113,9 +113,9 @@
         "total": 352
       },
       "linked": {
-        "net_text": 3072,
+        "net_text": 3040,
         "net_rodata": 376,
-        "net_total": 3448
+        "net_total": 3416
       }
     },
     "builder_strings": {
@@ -125,9 +125,9 @@
         "total": 497
       },
       "linked": {
-        "net_text": 2976,
+        "net_text": 2944,
         "net_rodata": 452,
-        "net_total": 3428
+        "net_total": 3396
       }
     },
     "parser_dynamic_node": {
@@ -149,9 +149,9 @@
         "total": 882
       },
       "linked": {
-        "net_text": 4048,
+        "net_text": 4064,
         "net_rodata": 1284,
-        "net_total": 5332
+        "net_total": 5348
       }
     },
     "parser_nested_paths": {
@@ -161,9 +161,9 @@
         "total": 415
       },
       "linked": {
-        "net_text": 3472,
+        "net_text": 3504,
         "net_rodata": 1056,
-        "net_total": 4528
+        "net_total": 4560
       }
     },
     "parser_primitive_multi": {
@@ -173,9 +173,9 @@
         "total": 734
       },
       "linked": {
-        "net_text": 4032,
+        "net_text": 4064,
         "net_rodata": 1276,
-        "net_total": 5308
+        "net_total": 5340
       }
     },
     "parser_primitive_scalar": {
@@ -185,9 +185,9 @@
         "total": 220
       },
       "linked": {
-        "net_text": 3344,
+        "net_text": 3376,
         "net_rodata": 992,
-        "net_total": 4336
+        "net_total": 4368
       }
     },
     "parser_strings": {
@@ -197,9 +197,9 @@
         "total": 550
       },
       "linked": {
-        "net_text": 3920,
+        "net_text": 3952,
         "net_rodata": 1188,
-        "net_total": 5108
+        "net_total": 5140
       }
     },
     "parser_sub_parser": {
@@ -209,9 +209,9 @@
         "total": 749
       },
       "linked": {
-        "net_text": 3936,
+        "net_text": 3968,
         "net_rodata": 1224,
-        "net_total": 5160
+        "net_total": 5192
       }
     },
     "parser_unknown_catchall": {
@@ -221,9 +221,9 @@
         "total": 444
       },
       "linked": {
-        "net_text": 3568,
+        "net_text": 3600,
         "net_rodata": 1032,
-        "net_total": 4600
+        "net_total": 4632
       }
     }
   }
