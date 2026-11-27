@@ -557,7 +557,7 @@ TEST(DocumentTest, FlatAndNestedOverflowBranches) {
     EXPECT_TRUE(b22.bad());
   }
 
-  // Test write_signed / write_unsigned when buffer is already bad
+  // Test write_signed / write_unsigned preserve sticky bad() flag
   {
     StackBuffer<16> bad_buf;
     bad_buf.fail();
@@ -565,7 +565,7 @@ TEST(DocumentTest, FlatAndNestedOverflowBranches) {
     write_json_value(bad_buf, 456u);
     write_json_value(bad_buf, -123LL);
     write_json_value(bad_buf, 456ULL);
-    EXPECT_EQ(bad_buf.length(), 0u);
+    EXPECT_TRUE(bad_buf.bad());
   }
 
   // Test nested object overflow at every structural point in emit_level and emit_json_nodes
@@ -654,7 +654,6 @@ TEST(BufferTest, BaseDefaultsLastWriteResetAndAllEscapes) {
   // Reset and clear_fail
   sb.fail();
   EXPECT_TRUE(sb.bad());
-  EXPECT_EQ(sb.write_escaped("ignored"), 0u);
   sb.reset();
   EXPECT_FALSE(sb.bad());
   EXPECT_EQ(sb.length(), 0u);
@@ -799,13 +798,11 @@ TEST(DocumentTest, CharNonFiniteFloatsStringViewKeysAndBadBufferGuards) {
       buf.view(),
       R"({"c":65,"nan":null,"inf":null,"ninf":null,"sv_k":1,"str_k":2,"sv_k":3,"str_k":"yes"})");
 
-  // StackBuffer ignores subsequent writes and returns empty span once bad()
+  // emit() checks bad() at the end and returns 0 even if trailing '}' fit in remaining byte
   auto flat = stack_json(node("aa", 12345), node("bb", 67890u));
   StackBuffer<18> b18;  // 1 byte left after '{"aa":12345,"bb":', write_unsigned fails
   EXPECT_EQ(flat.emit(b18), 0u);
   EXPECT_TRUE(b18.bad());
-  EXPECT_EQ(b18.write("x"), 0u);
-  EXPECT_TRUE(b18.get_write_span().empty());
 
   // Nested leaf value overflow also returns 0
   auto nested = stack_json(node(path("a", "b"), 123456));

@@ -1,21 +1,21 @@
 {
   "corpus": {
     "template_total": 8072,
-    "linked_net_text": 13888,
+    "linked_net_text": 13760,
     "linked_net_rodata": 3068,
-    "linked_net_total": 16956,
+    "linked_net_total": 16828,
     "filesize": 31744
   },
   "library": {
     "buffer": {
-      "text": 911,
+      "text": 874,
       "rodata": 126,
-      "total": 1037
+      "total": 1000
     },
     "document": {
-      "text": 2905,
+      "text": 2793,
       "rodata": 30,
-      "total": 2935
+      "total": 2823
     },
     "parser": {
       "text": 4968,
@@ -23,9 +23,9 @@
       "total": 5373
     },
     "pretty_buffer": {
-      "text": 973,
+      "text": 852,
       "rodata": 94,
-      "total": 1067
+      "total": 946
     },
     "printer": {
       "text": 765,
@@ -41,9 +41,9 @@
         "total": 701
       },
       "linked": {
-        "net_text": 3280,
+        "net_text": 3152,
         "net_rodata": 424,
-        "net_total": 3704
+        "net_total": 3576
       }
     },
     "builder_conditional": {
@@ -53,9 +53,9 @@
         "total": 349
       },
       "linked": {
-        "net_text": 3040,
+        "net_text": 2912,
         "net_rodata": 384,
-        "net_total": 3424
+        "net_total": 3296
       }
     },
     "builder_nested_doc": {
@@ -65,9 +65,9 @@
         "total": 632
       },
       "linked": {
-        "net_text": 3232,
+        "net_text": 3120,
         "net_rodata": 480,
-        "net_total": 3712
+        "net_total": 3600
       }
     },
     "builder_nested_paths": {
@@ -77,9 +77,9 @@
         "total": 384
       },
       "linked": {
-        "net_text": 2960,
+        "net_text": 2832,
         "net_rodata": 388,
-        "net_total": 3348
+        "net_total": 3220
       }
     },
     "builder_primitive_multi": {
@@ -89,9 +89,9 @@
         "total": 651
       },
       "linked": {
-        "net_text": 4032,
+        "net_text": 3904,
         "net_rodata": 580,
-        "net_total": 4612
+        "net_total": 4484
       }
     },
     "builder_primitive_scalar": {
@@ -101,9 +101,9 @@
         "total": 183
       },
       "linked": {
-        "net_text": 2816,
+        "net_text": 2688,
         "net_rodata": 324,
-        "net_total": 3140
+        "net_total": 3012
       }
     },
     "builder_stack_builder": {
@@ -113,9 +113,9 @@
         "total": 352
       },
       "linked": {
-        "net_text": 3040,
+        "net_text": 2912,
         "net_rodata": 376,
-        "net_total": 3416
+        "net_total": 3288
       }
     },
     "builder_strings": {
@@ -125,9 +125,9 @@
         "total": 497
       },
       "linked": {
-        "net_text": 2944,
+        "net_text": 2832,
         "net_rodata": 452,
-        "net_total": 3396
+        "net_total": 3284
       }
     },
     "parser_dynamic_node": {

@@ -76,7 +76,6 @@ TEST(PrettyBufferTest, DirectWriteEdgeCasesAndOverflow) {
     EXPECT_EQ(pretty.write("1234"), 0u);
     EXPECT_TRUE(raw.bad());
     EXPECT_TRUE(pretty.bad());
-    EXPECT_TRUE(pretty.get_write_span().empty());
     EXPECT_EQ(pretty.write("x"), 0u);
   }
 

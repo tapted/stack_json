@@ -31,7 +31,7 @@ class PrettyBuffer : public Buffer {
   bool in_string_ = false;
   bool escape_next_ = false;
 
-  bool write_indent();
+  void write_indent();
 
  public:
   /**
@@ -47,10 +47,7 @@ class PrettyBuffer : public Buffer {
   size_t write(std::string_view str) override;
 
   /// @brief Delegates to the wrapped buffer's `get_write_span()`.
-  std::span<char> get_write_span() override {
-    if (bad() || dest_.bad()) return {};
-    return dest_.get_write_span();
-  }
+  std::span<char> get_write_span() override { return dest_.get_write_span(); }
 
   /// @brief Delegates to the wrapped buffer's `commit()`.
   void commit(std::size_t count) override { dest_.commit(count); }

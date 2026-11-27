@@ -7,7 +7,7 @@
 
 namespace sjson {
 
-static bool emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBase& current_path) {
+static void emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBase& current_path) {
   bool is_first_child = true;
   std::size_t c_depth = current_path.depth();
 
@@ -17,32 +17,30 @@ static bool emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBas
     if (c_depth > 0 && !n_path.matches_parent(current_path)) continue;
 
     if (!is_first_child) {
-      if (!buffer.write(",")) return false;
+      buffer.write(",");
     }
 
     std::size_t n_depth = n_path.depth();
 
     // Write the key
-    if (!buffer.write_escaped(n_path.get_element(c_depth))) return false;
-    if (!buffer.write(":")) return false;
+    buffer.write_escaped(n_path.get_element(c_depth));
+    buffer.write(":");
 
     if (n_depth == c_depth + 1) {
       // Direct child leaf
       n->emit_value(buffer);
-      if (buffer.bad()) return false;
     } else {
       // Intermediate object required
-      if (!buffer.write("{")) return false;
+      buffer.write("{");
       PathView next_path(n_path, c_depth + 1);
 
       // Recurse: this inner call will process ALL nodes that share this new path
-      if (!emit_level(buffer, nodes, next_path)) return false;
+      emit_level(buffer, nodes, next_path);
 
-      if (!buffer.write("}")) return false;
+      buffer.write("}");
     }
     is_first_child = false;
   }
-  return true;
 }
 
 size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
@@ -61,32 +59,31 @@ size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
   }
 
   if (!has_nested) {
-    if (!buffer.write("{")) return 0;
+    buffer.write("{");
     bool is_first = true;
     for (auto* n : nodes) {
       if (n->is_omitted()) continue;
       if (!is_first) {
-        if (!buffer.write(",")) return 0;
+        buffer.write(",");
       }
       PathBase p = n->path();
-      if (!buffer.write_escaped(p.get_element(0))) return 0;
-      if (!buffer.write(":")) return 0;
+      buffer.write_escaped(p.get_element(0));
+      buffer.write(":");
       n->emit_value(buffer);
-      if (buffer.bad()) return 0;
       is_first = false;
     }
-    if (!buffer.write("}")) return 0;
-    return buffer.length() - before;
+    buffer.write("}");
+    return buffer.bad() ? 0 : buffer.length() - before;
   }
 
   // Recursive hierarchical traversal for nested schemas
   for (auto* n : nodes) n->reset();
-  if (!buffer.write("{")) return 0;
+  buffer.write("{");
   PathView root_path(nodes[0]->path(), 0);  // Depth 0 represents the root
-  if (!emit_level(buffer, nodes, root_path)) return 0;
-  if (!buffer.write("}")) return 0;
+  emit_level(buffer, nodes, root_path);
+  buffer.write("}");
 
-  return buffer.length() - before;
+  return buffer.bad() ? 0 : buffer.length() - before;
 }
 
 static inline constexpr std::size_t num_digits_u32(uint32_t x) {
@@ -126,7 +123,6 @@ static inline constexpr std::size_t num_digits(UIntT x) {
 
 template <typename UIntT>
 static inline void write_unsigned(Buffer& buffer, UIntT value) {
-  if (buffer.bad()) return;
   std::span<char> span = buffer.get_write_span();
   std::size_t len = num_digits(value);
   if (len > span.size()) {
@@ -143,7 +139,6 @@ static inline void write_unsigned(Buffer& buffer, UIntT value) {
 
 template <typename IntT>
 static inline void write_signed(Buffer& buffer, IntT value) {
-  if (buffer.bad()) return;
   std::span<char> span = buffer.get_write_span();
   using UIntT = std::make_unsigned_t<IntT>;
   bool neg = value < 0;
