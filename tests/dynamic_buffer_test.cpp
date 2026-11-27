@@ -28,3 +28,35 @@ TEST(DynamicBufferTest, DefaultAllocatorWorks) {
 
   EXPECT_STREQ(buf.c_str(), R"({"ok":true,"count":42})");
 }
+
+TEST(DynamicBufferTest, ResetViewHeadContainerAndExactBoundary) {
+  DynamicBuffer<std::vector<char>, 8> buf;
+
+  // Fill exactly 8 bytes (initial size == ExpandSize == 8)
+  EXPECT_EQ(buf.write("12345678"), 8u);
+  EXPECT_EQ(buf.length(), 8u);
+  EXPECT_EQ(buf.view(), "12345678");
+  EXPECT_EQ(buf.head(), buf.container().data() + 8);
+  // c_str() when head_ == buffer_.size() grows by 1 for null terminator
+  EXPECT_STREQ(buf.c_str(), "12345678");
+
+  // get_write_span() when remaining < ExpandSize triggers resize
+  auto span1 = buf.get_write_span();
+  EXPECT_GE(span1.size(), 8u);
+  span1[0] = '!';
+  buf.commit(1);
+  EXPECT_EQ(buf.view(), "12345678!");
+
+  // reset() keeps capacity and clears failure flag
+  buf.fail();
+  EXPECT_TRUE(buf.bad());
+  buf.reset();
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(buf.length(), 0u);
+
+  // get_write_span() when remaining >= ExpandSize does not need to resize
+  auto span2 = buf.get_write_span();
+  EXPECT_GE(span2.size(), 8u);
+  EXPECT_EQ(buf.write("ok"), 2u);
+  EXPECT_EQ(buf.view(), "ok");
+}

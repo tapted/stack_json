@@ -89,3 +89,10 @@ TEST(BuilderTest, MergedObjectPaths) {
   // Both should sit cleanly under the "config" object
   EXPECT_EQ(buffer.view(), R"({"config":{"retries":3,"timeout":1000}})");
 }
+
+TEST(BuilderTest, EmptyBuilderEmitsEmptyObject) {
+  StackBuilder<4> builder;
+  StackBuffer<16> buffer;
+  EXPECT_EQ(builder.emit(buffer), 2u);
+  EXPECT_EQ(buffer.view(), "{}");
+}

@@ -1,6 +1,11 @@
-#include "stack_json/generate.hpp"
-
+#include <climits>
+#include <cstdint>
+#include <ctime>
 #include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+#include "stack_json/generate.hpp"
 
 using namespace sjson;
 
@@ -439,4 +444,326 @@ TEST(StreamArrayTest, EarlyTerminationOnBufferFull) {
   arr.emit(small_buffer);
   EXPECT_TRUE(small_buffer.bad());
   EXPECT_LT(attempted_count, 50);
+}
+
+TEST(DocumentTest, AllScalarDataTypes) {
+  signed char sc = -42;
+  unsigned char uc = 250;
+  short s = -12345;
+  unsigned short us = 65000;
+  int i = -1000000;
+  unsigned int ui = 4000000000u;
+  long l = -2000000L;
+  unsigned long ul = 3000000000UL;
+  long long ll = -9000000000000LL;
+  unsigned long long ull = 18000000000000000000ULL;
+  float f = 1.5f;
+  double d = -2.25;
+  std::string_view sv = "sv_val";
+  std::string str = "str_val";
+  std::string_view empty_sv = "";
+
+  auto doc = stack_json(node("sc", sc), node("uc", uc), node("s", s), node("us", us), node("i", i),
+                        node("ui", ui), node("l", l), node("ul", ul), node("ll", ll),
+                        node("ull", ull), node("f", f), node("d", d), node("sv", sv),
+                        node("str", str), node("empty", empty_sv));
+
+  StackBuffer<512> buf;
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(
+      buf.view(),
+      R"({"sc":-42,"uc":250,"s":-12345,"us":65000,"i":-1000000,"ui":4000000000,"l":-2000000,"ul":3000000000,"ll":-9000000000000,"ull":18000000000000000000,"f":1.5,"d":-2.25,"sv":"sv_val","str":"str_val","empty":""})");
+}
+
+TEST(DocumentTest, IntegerDigitLengthsAndLimits) {
+  // Cover every branch of num_digits_u32 (1..10 digits) and num_digits_u64 (<=32-bit and >32-bit)
+  auto doc = stack_json(
+      node("d1", 0u), node("d2", 12u), node("d3", 123u), node("d4", 1234u), node("d5", 12345u),
+      node("d6", 123456u), node("d7", 1234567u), node("d8", 12345678u), node("d9", 123456789u),
+      node("d10", 1234567890u), node("u64_small", 42ULL), node("u64_max", ULLONG_MAX),
+      node("i64_min", LLONG_MIN), node("i64_max", LLONG_MAX), node("i32_min", INT_MIN));
+
+  StackBuffer<512> buf;
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(
+      buf.view(),
+      R"({"d1":0,"d2":12,"d3":123,"d4":1234,"d5":12345,"d6":123456,"d7":1234567,"d8":12345678,"d9":123456789,"d10":1234567890,"u64_small":42,"u64_max":18446744073709551615,"i64_min":-9223372036854775808,"i64_max":9223372036854775807,"i32_min":-2147483648})");
+}
+
+TEST(DocumentTest, EmptyContainersAndNestedOmittedSiblings) {
+  {
+    auto empty_doc = stack_json();
+    StackBuffer<16> buf;
+    EXPECT_EQ(empty_doc.emit(buf), 2u);
+    EXPECT_EQ(buf.view(), "{}");
+  }
+  {
+    std::vector<int> empty_vec;
+    auto doc = stack_json(node("a", stack_array()), node("b", span_array(empty_vec)),
+                          node("c", stream_array([](auto&) {})));
+    StackBuffer<64> buf;
+    doc.emit(buf);
+    EXPECT_EQ(buf.view(), R"({"a":[],"b":[],"c":[]})");
+  }
+  {
+    // Nested schema with omitted nodes and multiple sibling subtrees
+    auto doc = stack_json(node_if(false, path("a", "omitted"), 1), node(path("a", "x"), 10),
+                          node(path("b", "y"), 20), node(path("a", "z"), 30));
+    StackBuffer<128> buf;
+    doc.emit(buf);
+    EXPECT_EQ(buf.view(), R"({"a":{"x":10,"z":30},"b":{"y":20}})");
+  }
+}
+
+TEST(DocumentTest, FlatAndNestedOverflowBranches) {
+  auto flat = stack_json(node("aa", 12345), node("bb", 67890u));
+
+  // Test exact StackBuffer capacities for flat object overflow at {, key, :, value, comma, }
+  {
+    StackBuffer<0> b0;
+    EXPECT_EQ(flat.emit(b0), 0u);
+    EXPECT_TRUE(b0.bad());
+  }
+  {
+    StackBuffer<2> b2;  // fits '{', fails on key "aa"
+    EXPECT_EQ(flat.emit(b2), 0u);
+    EXPECT_TRUE(b2.bad());
+  }
+  {
+    StackBuffer<5> b5;  // fits '{"aa"', fails on ':'
+    EXPECT_EQ(flat.emit(b5), 0u);
+    EXPECT_TRUE(b5.bad());
+  }
+  {
+    StackBuffer<8> b8;  // fits '{"aa":', fails in write_signed (len > span.size())
+    EXPECT_EQ(flat.emit(b8), 0u);
+    EXPECT_TRUE(b8.bad());
+  }
+  {
+    StackBuffer<11> b11;  // fits '{"aa":12345', fails on ','
+    EXPECT_EQ(flat.emit(b11), 0u);
+    EXPECT_TRUE(b11.bad());
+  }
+  {
+    StackBuffer<17> b17;  // fits '{"aa":12345,"bb":', fails in write_unsigned (len > span.size())
+    EXPECT_EQ(flat.emit(b17), 0u);
+    EXPECT_TRUE(b17.bad());
+  }
+  {
+    StackBuffer<22> b22;  // fits everything except closing '}'
+    EXPECT_EQ(flat.emit(b22), 0u);
+    EXPECT_TRUE(b22.bad());
+  }
+
+  // Test write_signed / write_unsigned when buffer is already bad
+  {
+    StackBuffer<16> bad_buf;
+    bad_buf.fail();
+    write_json_value(bad_buf, -123);
+    write_json_value(bad_buf, 456u);
+    write_json_value(bad_buf, -123LL);
+    write_json_value(bad_buf, 456ULL);
+    EXPECT_EQ(bad_buf.length(), 0u);
+  }
+
+  // Test nested object overflow at every structural point in emit_level and emit_json_nodes
+  auto nested = stack_json(node(path("a", "x"), 1), node(path("b", "y"), 2));
+  // Full output is: {"a":{"x":1},"b":{"y":2}} (25 bytes)
+  {
+    StackBuffer<0> b;
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<2> b;  // fails on key "a"
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<4> b;  // fits '{"a"', fails on ':'
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<5> b;  // fits '{"a":', fails on inner '{'
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<7> b;  // fits '{"a":{', fails inside recursive emit_level()
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<11> b;  // fits '{"a":{"x":1', fails on inner '}'
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  // 64-bit write_signed / write_unsigned overflow (len > span.size())
+  {
+    StackBuffer<4> b_ll;
+    write_json_value(b_ll, -123456789012345LL);
+    EXPECT_TRUE(b_ll.bad());
+
+    StackBuffer<4> b_ull;
+    write_json_value(b_ull, 123456789012345ULL);
+    EXPECT_TRUE(b_ull.bad());
+  }
+  {
+    StackBuffer<12> b;  // fits '{"a":{"x":1}', fails on ','
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+  {
+    StackBuffer<24> b;  // fits everything except outer '}'
+    EXPECT_EQ(nested.emit(b), 0u);
+  }
+}
+
+TEST(BufferTest, BaseDefaultsLastWriteResetAndAllEscapes) {
+  // Minimal Buffer subclass that inherits default Buffer::get_write_span() and Buffer::commit()
+  class MinimalBuffer : public Buffer {
+    std::string out_;
+    std::size_t max_;
+
+   public:
+    explicit MinimalBuffer(std::size_t max = 256) : max_(max) {}
+    size_t write(std::string_view str) override {
+      if (bad() || out_.size() + str.size() > max_) return fail();
+      out_.append(str);
+      return str.size();
+    }
+    char* head() override { return out_.data() + out_.size(); }
+    size_t length() const override { return out_.size(); }
+    std::string_view view() const { return out_; }
+  };
+
+  MinimalBuffer min_buf;
+  EXPECT_TRUE(min_buf.get_write_span().empty());
+  min_buf.commit(0);
+
+  // Fast-path fallback (span is empty so write_escaped uses slow path even for plain string)
+  EXPECT_EQ(min_buf.write_escaped("plain"), 7u);
+  EXPECT_EQ(min_buf.last_write(7), "\"plain\"");
+
+  // All escape sequences + control char + UTF-8 passthrough
+  StackBuffer<128> sb;
+  std::string all_escapes = "\"\\\b\f\n\r\t";
+  all_escapes.push_back('\x1b');
+  all_escapes.push_back('\x00');
+  all_escapes += "ok\xC2\xB0";  // UTF-8 degree symbol
+  EXPECT_GT(sb.write_escaped(all_escapes), 0u);
+  EXPECT_EQ(sb.view(), R"("\"\\\b\f\n\r\t\u001b\u0000ok)"
+                       "\xC2\xB0\"");
+
+  // Reset and clear_fail
+  sb.fail();
+  EXPECT_TRUE(sb.bad());
+  EXPECT_EQ(sb.write_escaped("ignored"), 0u);
+  sb.reset();
+  EXPECT_FALSE(sb.bad());
+  EXPECT_EQ(sb.length(), 0u);
+
+  // StackBuffer::get_write_span() when full returns empty span
+  StackBuffer<4> full_buf;
+  EXPECT_EQ(full_buf.write("1234"), 4u);
+  EXPECT_TRUE(full_buf.get_write_span().empty());
+
+  // write_escaped overflow at every failure point in slow path
+  {
+    MinimalBuffer b(0);  // fails on open quote
+    EXPECT_EQ(b.write_escaped("a\nb"), 0u);
+  }
+  {
+    MinimalBuffer b(2);  // fits '"', fails on safe prefix "abc"
+    EXPECT_EQ(b.write_escaped("abc\nd"), 0u);
+  }
+  {
+    MinimalBuffer b(5);  // fits '"abc', fails on "\\n"
+    EXPECT_EQ(b.write_escaped("abc\nd"), 0u);
+  }
+  {
+    MinimalBuffer b(7);  // fits '"abc\n' (6 bytes), fails on tail "def"
+    EXPECT_EQ(b.write_escaped("abc\ndef"), 0u);
+  }
+  {
+    MinimalBuffer b(9);  // fits '"abc\ndef' (9 bytes), fails on close quote '"'
+    EXPECT_EQ(b.write_escaped("abc\ndef"), 0u);
+  }
+}
+
+TEST(StreamArrayTest, OkBufferAccessorAndFailureBranches) {
+  StackBuffer<8> buf;
+  auto arr = stream_array([&](ArrayEmitter& out) {
+    EXPECT_TRUE(out.ok());
+    EXPECT_EQ(&out.buffer(), &buf);
+    EXPECT_TRUE(out.emit(123456));  // "[123456" = 7 bytes
+    EXPECT_TRUE(out.ok());
+    // Next emit writes ',' (fits at 8 bytes) then 99 (fails)
+    EXPECT_FALSE(out.emit(99));
+    EXPECT_FALSE(out.ok());
+    // Calling emit again when buffer is already bad hits before_element() bad() branch
+    EXPECT_FALSE(out.emit(100));
+  });
+  arr.emit(buf);
+  EXPECT_TRUE(buf.bad());
+
+  // Buffer fills right before comma write
+  StackBuffer<4> tight_buf;
+  auto arr2 = stream_array([&](ArrayEmitter& out) {
+    EXPECT_TRUE(out.emit(123));   // "[123" = 4 bytes (full)
+    EXPECT_FALSE(out.emit(456));  // comma fails in before_element()
+  });
+  arr2.emit(tight_buf);
+  EXPECT_TRUE(tight_buf.bad());
+}
+
+TEST(FormatTest, PrinterMethodsEscapesAndOverflows) {
+  // Printer::write_raw, printq, printx, print_utctime
+  {
+    StackBuffer<128> buf;
+    EXPECT_EQ(Printer::printx(buf, "%d ", 42), 3u);
+    EXPECT_EQ(Printer::printq(buf, "a\"b\\c\bd\fe\nf\rg\th\x01"), 28u);
+    EXPECT_EQ(buf.view(), R"(42 a\"b\\c\bd\fe\nf\rg\th\u0001)");
+  }
+  {
+    StackBuffer<64> buf;
+    Printer p(buf);
+    EXPECT_EQ(p.write_raw("raw:%d", 7), 5u);
+    EXPECT_EQ(buf.view(), "raw:7");
+  }
+  {
+    StackBuffer<64> buf;
+    EXPECT_GT(Printer::print_utctime(buf, static_cast<time_t>(0)), 0u);
+    EXPECT_EQ(buf.view(), "1970-01-01T00:00:00Z");
+  }
+  {
+    // Out-of-range time_t fails gmtime_s on Windows (returns 0 safely)
+    StackBuffer<64> buf;
+    size_t res = Printer::print_utctime(buf, static_cast<time_t>(-100000000000LL));
+    EXPECT_EQ(res, 0u);
+  }
+
+  // vprint when buffer is already bad
+  {
+    StackBuffer<16> buf;
+    buf.fail();
+    EXPECT_EQ(Printer::printx(buf, "abc"), 0u);
+  }
+  // vprint when get_write_span() is empty
+  {
+    StackBuffer<2> buf;
+    buf.write("ab");
+    EXPECT_EQ(Printer::printx(buf, "c"), 0u);
+    EXPECT_TRUE(buf.bad());
+  }
+  // vprint when vsnprintf overflows span
+  {
+    StackBuffer<4> buf;
+    EXPECT_EQ(Printer::printx(buf, "12345"), 0u);
+    EXPECT_TRUE(buf.bad());
+  }
+  // vprint when unescaped fits in span, but escaped expansion (L + E > span.size()) overflows
+  {
+    StackBuffer<5> buf;
+    // "a\nb" is 3 chars (< 5), but with escaping it needs 4 chars; "a\n\nb" is 4 chars (< 5),
+    // with escaping needs 6 chars (> 5)
+    EXPECT_EQ(Printer::printq(buf, "a\n\nb"), 0u);
+    EXPECT_TRUE(buf.bad());
+  }
 }

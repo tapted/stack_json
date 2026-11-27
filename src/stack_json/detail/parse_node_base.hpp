@@ -18,10 +18,9 @@ class ParseNodeBase {
 
  public:
   const PathBase& path() const { return path_; }
-  // Whether this node is a catch-all (matches any path). Used for dynamic nodes.
+  // Whether this node is a catch-all (matches any path). Used for dynamic
+  // nodes.
   bool is_catch_all() const { return is_catch_all_; }
-
-  ParseNodeBase* init_node() { return this; }
 
   // The parser will call this when it finds a matching path
   virtual void assign(const PathBase& actual_path, std::string_view raw_val, bool is_string,

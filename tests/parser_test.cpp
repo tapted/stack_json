@@ -1,6 +1,10 @@
-#include "stack_json/parse.hpp"
-
+#include <climits>
+#include <cstdint>
 #include <gtest/gtest.h>
+#include <string>
+#include <vector>
+
+#include "stack_json/parse.hpp"
 
 using namespace sjson;
 
@@ -436,4 +440,326 @@ TEST(ParserTest, UnknownKeyIterationCallback) {
   EXPECT_EQ(discovered_keys[1], "unknown_arr");
   EXPECT_EQ(discovered_vals[1], "[1, 2, 3]");
   EXPECT_EQ(discovered_array_values, std::vector<int>({1, 2, 3}));
+}
+
+TEST(ParserTest, AllScalarDataTypesAndNulls) {
+  std::string_view json = R"({
+    "b_true": true,
+    "b_one": "1",
+    "b_false": false,
+    "c": 65,
+    "sc": -42,
+    "uc": 250,
+    "s": -12345,
+    "us": 65000,
+    "i": -1000000,
+    "ui": 4000000000,
+    "l": -2000000,
+    "ul": 3000000000,
+    "ll": -9000000000000,
+    "ull": 18000000000000000000,
+    "f": -1.5,
+    "d": 3.14159265358979
+  })";
+
+  bool b_true = false, b_one = false, b_false = true;
+  char c = 0;
+  signed char sc = 0;
+  unsigned char uc = 0;
+  short s = 0;
+  unsigned short us = 0;
+  int i = 0;
+  unsigned int ui = 0;
+  long l = 0;
+  unsigned long ul = 0;
+  long long ll = 0;
+  unsigned long long ull = 0;
+  float f = 0.0f;
+  double d = 0.0;
+
+  auto parser = json_parser(
+      bind("b_true", b_true), bind("b_one", b_one), bind("b_false", b_false), bind("c", c),
+      bind("sc", sc), bind("uc", uc), bind("s", s), bind("us", us), bind("i", i), bind("ui", ui),
+      bind("l", l), bind("ul", ul), bind("ll", ll), bind("ull", ull), bind("f", f), bind("d", d));
+  parser.parse(json);
+
+  EXPECT_TRUE(b_true);
+  EXPECT_TRUE(b_one);
+  EXPECT_FALSE(b_false);
+  EXPECT_EQ(c, 65);
+  EXPECT_EQ(sc, -42);
+  EXPECT_EQ(uc, 250);
+  EXPECT_EQ(s, -12345);
+  EXPECT_EQ(us, 65000);
+  EXPECT_EQ(i, -1000000);
+  EXPECT_EQ(ui, 4000000000u);
+  EXPECT_EQ(l, -2000000L);
+  EXPECT_EQ(ul, 3000000000UL);
+  EXPECT_EQ(ll, -9000000000000LL);
+  EXPECT_EQ(ull, 18000000000000000000ULL);
+  EXPECT_FLOAT_EQ(f, -1.5f);
+  EXPECT_DOUBLE_EQ(d, 3.14159265358979);
+
+  // Null resets for float, double, unsigned/64-bit ints, and span<char>
+  char span_buf[8] = "abc";
+  std::span<char> sp(span_buf);
+  auto null_parser = json_parser(bind("ui", ui), bind("ll", ll), bind("ull", ull), bind("f", f),
+                                 bind("d", d), bind("sp", sp));
+  null_parser.parse(R"({"ui":null,"ll":null,"ull":null,"f":null,"d":null,"sp":null})");
+  EXPECT_EQ(ui, 0u);
+  EXPECT_EQ(ll, 0LL);
+  EXPECT_EQ(ull, 0ULL);
+  EXPECT_FLOAT_EQ(f, 0.0f);
+  EXPECT_DOUBLE_EQ(d, 0.0);
+  EXPECT_TRUE(sp.empty());
+}
+
+TEST(ParserTest, DynamicNodeTypePredicatesAsAndEdgeCases) {
+  std::string_view json = R"({
+    "str": "hello",
+    "num": 42,
+    "b_t": true,
+    "b_f": false,
+    "arr": [1, null, "a\"b\\c", [10, 20], {"k": "v\"}\\x"}],
+    "empty_arr": [],
+    "obj": {"a": 1},
+    "nil": null
+  })";
+
+  auto n_str = bind("str");
+  auto n_num = bind("num");
+  auto n_bt = bind("b_t");
+  auto n_bf = bind("b_f");
+  auto n_arr = bind("arr");
+  auto n_empty_arr = bind("empty_arr");
+  auto n_obj = bind("obj");
+  auto n_nil = bind("nil");
+  auto n_missing = bind("missing");
+
+  auto parser = json_parser(n_str, n_num, n_bt, n_bf, n_arr, n_empty_arr, n_obj, n_nil, n_missing);
+  parser.parse(json);
+
+  EXPECT_TRUE(n_str.is_string());
+  EXPECT_FALSE(n_str.is_number());
+  EXPECT_FALSE(n_str.is_boolean());
+  EXPECT_FALSE(n_str.is_array());
+  EXPECT_FALSE(n_str.is_object());
+
+  EXPECT_TRUE(n_num.is_number());
+  EXPECT_FALSE(n_num.is_string());
+  EXPECT_EQ(n_num.as<int>(), 42);
+  // Second >> on scalar DynamicNode returns false
+  int again = 99;
+  EXPECT_FALSE(n_num >> again);
+  EXPECT_EQ(again, 99);
+
+  EXPECT_TRUE(n_bt.is_boolean());
+  EXPECT_TRUE(n_bf.is_boolean());
+  EXPECT_FALSE(n_bt.is_number());
+  EXPECT_TRUE(n_bt.as<bool>());
+  EXPECT_FALSE(n_bf.as<bool>());
+
+  EXPECT_TRUE(n_arr.is_array());
+  EXPECT_FALSE(n_arr.is_number());
+
+  EXPECT_TRUE(n_obj.is_object());
+  EXPECT_FALSE(n_obj.is_number());
+
+  EXPECT_TRUE(n_nil.is_null());
+  EXPECT_FALSE(n_nil.is_number());
+  int dummy = 0;
+  EXPECT_FALSE(n_nil.parse(bind("a", dummy)));
+  EXPECT_FALSE(n_missing.parse(bind("a", dummy)));
+  EXPECT_FALSE(n_missing.is_number());
+  EXPECT_EQ(n_missing.as<std::string>(), "");
+
+  // Empty string DynamicNode: covers !raw_val_.empty() false in is_array/is_object/next_value
+  {
+    auto empty_str = bind("e");
+    json_parser(empty_str).parse(R"({"e":""})");
+    EXPECT_TRUE(empty_str.is_set());
+    EXPECT_TRUE(empty_str.is_string());
+    EXPECT_FALSE(empty_str.is_array());
+    EXPECT_FALSE(empty_str.is_object());
+    std::string out = "prev";
+    EXPECT_TRUE(empty_str >> out);
+    EXPECT_EQ(out, "");
+  }
+
+  // Empty array yields nothing
+  int elem = 0;
+  EXPECT_FALSE(n_empty_arr >> elem);
+
+  // Mixed array iteration: int, null, escaped string, nested array, nested object with escapes
+  int first = 0;
+  EXPECT_TRUE(n_arr >> first);
+  EXPECT_EQ(first, 1);
+
+  int second = 123;
+  EXPECT_TRUE(n_arr >> second);
+  EXPECT_EQ(second, 0);  // null coerced to 0
+
+  std::string third;
+  EXPECT_TRUE(n_arr >> third);
+  EXPECT_EQ(third, R"(a"b\c)");
+
+  std::string_view fourth;
+  EXPECT_TRUE(n_arr >> fourth);
+  EXPECT_EQ(fourth, "[10, 20]");
+
+  std::string_view fifth;
+  EXPECT_TRUE(n_arr >> fifth);
+  EXPECT_EQ(fifth, R"({"k": "v\"}\\x"})");
+
+  EXPECT_FALSE(n_arr >> fifth);
+}
+
+TEST(ParserTest, DecodeJsonStringAllEscapesAndTruncation) {
+  // All standard escapes + unknown escape '\/' + lowercase/uppercase \uXXXX (1, 2, 3 byte)
+  // + invalid hex (< '0', between '9' and 'A', > 'f') + truncated \u + trailing backslash
+  std::string_view raw = R"(\"\\\n\r\t\b\f\/\u0041\u00b0\u2713\u00!0\u00:0\u00g0\u00GZ\u12)";
+  char buf[96];
+  std::size_t n = decode_json_string(raw, buf);
+  std::string_view decoded(buf, n);
+  EXPECT_EQ(decoded, "\"\\\n\r\t\b\f/A°✓u00!0u00:0u00g0u00GZu12");
+
+  // Trailing single backslash
+  char buf2[16];
+  std::size_t n2 = decode_json_string("abc\\", buf2);
+  EXPECT_EQ(std::string_view(buf2, n2), "abc\\");
+
+  // Buffer too small for 2-byte and 3-byte UTF-8 \uXXXX sequences
+  char tiny1[1];
+  EXPECT_EQ(decode_json_string(R"(\u00B0)", tiny1), 0u);  // needs 2 bytes
+  char tiny2[2];
+  EXPECT_EQ(decode_json_string(R"(\u2713)", tiny2), 0u);  // needs 3 bytes
+  EXPECT_EQ(decode_json_string(R"(\u0041)", std::span<char>{}), 0u);
+}
+
+TEST(ParserTest, CommentsWhitespaceDepthOverflowAndMalformedEdgeCases) {
+  // Empty and whitespace-only JSON (spaces, tabs, CR, LF)
+  int x = 5;
+  auto p = json_parser(bind("x", x));
+  p.parse("");
+  EXPECT_FALSE(p.was_set<0>());
+  p.parse(" \t\r\n ");
+  EXPECT_FALSE(p.was_set<0>());
+
+  // Comments: // without trailing newline, /* unterminated, stray /
+  {
+    int a = 0;
+    auto pc = json_parser(bind("a", a));
+    pc.parse(R"({"a": 7} // trailing comment without newline)");
+    EXPECT_EQ(a, 7);
+
+    int b = 0;
+    auto pc2 = json_parser(bind("b", b));
+    pc2.parse(R"({"b": 9} /* unterminated block comment)");
+    EXPECT_EQ(b, 9);
+
+    int c = 0;
+    auto pc3 = json_parser(bind("c", c));
+    pc3.parse(R"({"c": 11 /})");  // stray '/' hits else break in skip_ws_and_comments
+    EXPECT_EQ(c, 11);
+  }
+
+  // Deeply nested JSON exceeding path_stack depth (depth >= path_stack.size())
+  {
+    int leaf = 0;
+    auto pd = json_parser(bind("leaf", leaf));  // MaxDepth == 1
+    pd.parse(R"({"d1":{"d2":{"d3":[1,2],"v":99}},"leaf":42})");
+    EXPECT_EQ(leaf, 42);
+  }
+
+  // Escaped key/value, extra closing '}', primitive at EOF, unterminated string
+  {
+    std::string_view v;
+    auto pe = json_parser(bind(R"(a\"b)", v));
+    pe.parse(R"({"a\"b":"c\"d\\e"}}})");
+    EXPECT_EQ(v, R"(c\"d\\e)");
+
+    int num = 0;
+    auto pf = json_parser(bind("n", num));
+    pf.parse(R"({"n":123)");
+    EXPECT_EQ(num, 123);
+
+    std::string_view u;
+    auto pu = json_parser(bind("u", u));
+    pu.parse(R"({"u":"unterminated)");
+    EXPECT_EQ(u, "unterminated");
+  }
+
+  // Explicit bind_unknown with unknown nested object and array + array with unterminated string
+  {
+    std::vector<std::string> keys;
+    std::vector<std::string> raws;
+    auto pu = json_parser(bind_unknown([&](const PathBase& path, DynamicNodeBase& node) {
+      keys.push_back(std::string(path.get_element(path.depth() - 1)));
+      raws.push_back(std::string(node.raw()));
+    }));
+    pu.parse(R"({"obj":{"inner":1},"arr":["ok","unterminated\})");
+    EXPECT_GE(keys.size(), 2u);
+    EXPECT_EQ(keys[0], "obj");
+    EXPECT_EQ(raws[0], R"({"inner":1})");
+  }
+
+  // DynamicNode array with unterminated string / trailing backslash, unclosed arrays, and EOF
+  // tokens
+  {
+    auto arr = bind("a");
+    auto pa = json_parser(arr);
+    pa.parse(R"({"a":["x\"y","unterm\})");
+    std::string_view tok;
+    EXPECT_TRUE(arr >> tok);
+    EXPECT_EQ(tok, R"(x\"y)");
+    EXPECT_TRUE(arr >> tok);
+
+    // Unclosed array with trailing whitespace (iter_state_.empty())
+    pa.parse(R"({"a":[1, 2   )");
+    int v = 0;
+    EXPECT_TRUE(arr >> v);
+    EXPECT_EQ(v, 1);
+    EXPECT_TRUE(arr >> v);
+    EXPECT_EQ(v, 2);
+    EXPECT_FALSE(arr >> v);
+
+    // Unclosed array with single trailing backslash at EOF
+    pa.parse(R"({"a":["abc\)");
+    EXPECT_TRUE(arr >> tok);
+
+    // Unclosed array with single quote at EOF (token.size() < 2)
+    pa.parse(R"({"a":[")");
+    EXPECT_TRUE(arr >> tok);
+
+    // Unclosed array with primitive at EOF
+    pa.parse(R"({"a":[123)");
+    EXPECT_TRUE(arr >> v);
+    EXPECT_EQ(v, 123);
+
+    // Unclosed object inside find_structural_end with trailing backslash at EOF
+    auto obj = bind("o");
+    json_parser(obj).parse(R"({"o":{"k":"x\)");
+    EXPECT_TRUE(obj.is_set());
+  }
+
+  // Primitive delimiters (\t, \r, {, [), stray ':', block comment with '*', trailing '/' at EOF,
+  // and catch-all coexisting with a structural DynamicNode match
+  {
+    int a = 0, b = 0, c = 0, d = 0;
+    auto pdel = json_parser(bind("a", a), bind("b", b), bind("c", c), bind("d", d));
+    pdel.parse("{\"a\"::1\t,\"b\":2\r,/* a * b */\"c\":3{},\"d\":4[]}/");
+    EXPECT_EQ(a, 1);
+    EXPECT_EQ(b, 2);
+    EXPECT_EQ(c, 3);
+    EXPECT_EQ(d, 4);
+
+    auto obj = bind("obj");
+    int unknown_count = 0;
+    auto pmix =
+        json_parser(bind_unknown([&](const PathBase&, DynamicNodeBase&) { unknown_count++; }), obj);
+    pmix.parse(R"({"obj":{"x":1},"other":2})");
+    EXPECT_TRUE(obj.is_set());
+    EXPECT_EQ(obj.raw(), R"({"x":1})");
+    EXPECT_GE(unknown_count, 1);
+  }
 }
