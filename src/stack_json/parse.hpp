@@ -572,7 +572,8 @@ auto json_parser(Nodes&&... nodes) {
 }
 
 /**
- * @brief Overload accepting a catch-all callback as the first argument, followed by explicit bindings.
+ * @brief Overload accepting a catch-all callback as the first argument, followed by explicit
+ * bindings.
  *
  * @tparam First Callable with signature `void(const PathBase&, DynamicNodeBase&)`.
  * @tparam Rest Explicit `bind()` nodes.
@@ -580,14 +581,14 @@ auto json_parser(Nodes&&... nodes) {
 template <typename First, typename... Rest,
           typename = std::enable_if_t<!std::is_base_of_v<ParseNodeBase, std::decay_t<First>>>>
 auto json_parser(First&& cb, Rest&&... rest) {
-  return Parser<UnknownBindNode<std::decay_t<First>>, std::decay_t<Rest>...>(
+  return Parser<UnknownBindNode<std::decay_t<First>>, Rest...>(
       bind_unknown(std::forward<First>(cb)), std::forward<Rest>(rest)...);
 }
 
 template <typename... Nodes>
 bool DynamicNodeBase::parse(Nodes&&... nodes) const {
   if (!is_set_ || is_null_) return false;
-  auto p = Parser<std::decay_t<Nodes>...>(std::forward<Nodes>(nodes)...);
+  auto p = Parser<Nodes...>(std::forward<Nodes>(nodes)...);
   p.parse(raw_val_);
   return true;
 }

@@ -755,11 +755,16 @@ TEST(ParserTest, CommentsWhitespaceDepthOverflowAndMalformedEdgeCases) {
 
     auto obj = bind("obj");
     int unknown_count = 0;
-    auto pmix =
-        json_parser(bind_unknown([&](const PathBase&, DynamicNodeBase&) { unknown_count++; }), obj);
+    auto pmix = json_parser([&](const PathBase&, DynamicNodeBase&) { unknown_count++; }, obj);
     pmix.parse(R"({"obj":{"x":1},"other":2})");
     EXPECT_TRUE(obj.is_set());
     EXPECT_EQ(obj.raw(), R"({"x":1})");
     EXPECT_GE(unknown_count, 1);
+
+    // Also verify DynamicNodeBase::parse() works with an lvalue node
+    auto inner_x = bind("x");
+    EXPECT_TRUE(obj.parse(inner_x));
+    EXPECT_TRUE(inner_x.is_set());
+    EXPECT_EQ(inner_x.as<int>(), 1);
   }
 }
