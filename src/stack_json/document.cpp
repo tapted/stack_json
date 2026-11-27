@@ -179,6 +179,13 @@ void write_json_value(Buffer& buffer, double value) {
   }
   Printer::printx(buffer, "%g", value);
 }
+void write_json_value(Buffer& buffer, double value, uint8_t precision) {
+  if (!std::isfinite(value)) {
+    buffer.write("null");
+    return;
+  }
+  Printer::printx(buffer, "%.*f", static_cast<int>(precision), value);
+}
 void write_json_value(Buffer& buffer, bool value) {
   buffer.write(value ? "true" : "false");
 }

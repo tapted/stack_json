@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -24,11 +25,25 @@ void write_json_value(Buffer& buffer, unsigned int value);
 void write_json_value(Buffer& buffer, long long value);
 void write_json_value(Buffer& buffer, unsigned long long value);
 void write_json_value(Buffer& buffer, double value);
+void write_json_value(Buffer& buffer, double value, uint8_t precision);
 void write_json_value(Buffer& buffer, bool value);
 void write_json_value(Buffer& buffer, std::nullptr_t);
 void write_json_value(Buffer& buffer, const char* value);
 void write_json_value(Buffer& buffer, std::string_view value);
 void write_json_value(Buffer& buffer, const std::string& value);
+
+template <typename T>
+class FixedFloat {
+  T value_;
+  uint8_t precision_;
+
+ public:
+  constexpr FixedFloat(T value, uint8_t precision) : value_(value), precision_(precision) {}
+
+  void emit_value(Buffer& buffer) const {
+    write_json_value(buffer, static_cast<double>(value_), precision_);
+  }
+};
 
 // Inlined delegating overloads to avoid trampoline functions in document.o
 inline void write_json_value(Buffer& buffer, char value) {

@@ -828,3 +828,40 @@ TEST(ParserTest, InvalidCoercionPreservesNarrowTargetsAndStringViewKeys) {
   json_parser(dyn_key).parse(R"({"u8":"ok"})");
   EXPECT_EQ(dyn_key.as<std::string>(), "ok");
 }
+
+TEST(ParserTest, UnicodeSurrogatePairDecoding) {
+  std::string emoji, clef, bounds, mixed;
+  auto p = json_parser(bind("emoji", emoji), bind("clef", clef), bind("bounds", bounds),
+                       bind("mixed", mixed));
+  p.parse(
+      R"({"emoji":"\uD83D\uDE00","clef":"\uD834\uDD1E","bounds":"\uD800\uDC00\uDBFF\uDFFF","mixed":"Hi \u00B0 \uD83D\uDE00!"})");
+
+  // U+1F600 (Grinning Face): F0 9F 98 80
+  EXPECT_EQ(emoji, "\xF0\x9F\x98\x80");
+  // U+1D11E (Musical Symbol G Clef): F0 9D 84 9E
+  EXPECT_EQ(clef, "\xF0\x9D\x84\x9E");
+  // U+10000 (F0 90 80 80) + U+10FFFF (F4 8F BF BF)
+  EXPECT_EQ(bounds, "\xF0\x90\x80\x80\xF4\x8F\xBF\xBF");
+  EXPECT_EQ(mixed, "Hi \xC2\xB0 \xF0\x9F\x98\x80!");
+
+  // Unpaired / lone surrogates decode to U+FFFD (EF BF BD) without consuming following tokens
+  std::string lone_hi_eof, lone_hi_next_u, lone_hi_text, lone_lo;
+  auto p2 = json_parser(bind("a", lone_hi_eof), bind("b", lone_hi_next_u), bind("c", lone_hi_text),
+                        bind("d", lone_lo));
+  p2.parse(R"({"a":"\uD83D","b":"\uD83D\u0041","c":"\uD83Dabc","d":"\uDE00"})");
+
+  EXPECT_EQ(lone_hi_eof, "\xEF\xBF\xBD");
+  EXPECT_EQ(lone_hi_next_u,
+            "\xEF\xBF\xBD"
+            "A");
+  EXPECT_EQ(lone_hi_text,
+            "\xEF\xBF\xBD"
+            "abc");
+  EXPECT_EQ(lone_lo, "\xEF\xBF\xBD");
+
+  // Span buffer too small for 4-byte UTF-8 sequence must not write partial bytes
+  char tiny[3];
+  std::span<char> tiny_span(tiny);
+  json_parser(bind("emoji", tiny_span)).parse(R"({"emoji":"\uD83D\uDE00"})");
+  EXPECT_EQ(tiny_span.size(), 0u);
+}

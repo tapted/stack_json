@@ -571,6 +571,23 @@ auto stream_array(Callback&& cb) {
 }
 
 /**
+ * @brief Wraps a floating-point value to emit with a fixed number of decimal places.
+ *
+ * @details Captures lvalues by reference (preserving live-update semantics) and rvalues
+ * by value. Non-finite values (`NaN`, `±Inf`) emit as `null`.
+ *
+ * @tparam T A floating-point type (`float`, `double`, `long double`), deduced as a reference for
+ *           lvalues.
+ * @param val Floating-point value or variable to format.
+ * @param precision Number of digits after the decimal point (e.g. `2` emits `22.50`).
+ */
+template <typename T>
+  requires std::is_floating_point_v<std::remove_cvref_t<T>>
+constexpr auto fixed(T&& val, uint8_t precision) {
+  return FixedFloat<T>(std::forward<T>(val), precision);
+}
+
+/**
  * @brief Assembles a JSON object document from a pack of `node()` / `node_if()` nodes.
  *
  * @tparam Nodes Node types (must inherit from `NodeBase`).

@@ -810,3 +810,36 @@ TEST(DocumentTest, CharNonFiniteFloatsStringViewKeysAndBadBufferGuards) {
   EXPECT_EQ(nested.emit(nb), 0u);
   EXPECT_TRUE(nb.bad());
 }
+
+TEST(DocumentTest, FixedFloatPrecision) {
+  float temp = 22.5f;
+  double pi = 3.14159265;
+  double nan_val = std::numeric_limits<double>::quiet_NaN();
+  double inf_val = std::numeric_limits<double>::infinity();
+
+  auto doc = stack_json(
+      node("temp", fixed(temp, 2)), node("pi", fixed(pi, 4)), node("rounded", fixed(22.7, 0)),
+      node("neg", fixed(-0.125, 3)), node("nan", fixed(nan_val, 2)), node("inf", fixed(inf_val, 2)),
+      node("arr", stack_array(fixed(1.234, 1), fixed(5.678, 2))),
+      node("stream", stream_array([](ArrayEmitter& s) { s.emit(fixed(9.876, 1)); })));
+
+  StackBuffer<256> buf;
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(
+      buf.view(),
+      R"({"temp":22.50,"pi":3.1416,"rounded":23,"neg":-0.125,"nan":null,"inf":null,"arr":[1.2,5.68],"stream":[9.9]})");
+
+  // Verify live reference updates for lvalues wrapped in fixed()
+  temp = 19.876f;
+  buf.reset();
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_NE(buf.view().find(R"("temp":19.88)"), std::string_view::npos);
+
+  // Buffer overflow handling
+  StackBuffer<8> small_buf;
+  auto small_doc = stack_json(node("v", fixed(123.456, 3)));
+  EXPECT_EQ(small_doc.emit(small_buf), 0u);
+  EXPECT_TRUE(small_buf.bad());
+}

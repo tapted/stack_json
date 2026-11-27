@@ -77,6 +77,7 @@ int main() {
         node("name", "espuck_node_01"),
         node(device("manufacturer"), "espuck"),
         node(device("power", "battery"), battery), // Deeply nested path
+        node(device("temp"), fixed(22.5f, 2)),     // Fixed decimal precision -> 22.50
         node(device("online"), true)
     );
 
@@ -84,7 +85,7 @@ int main() {
     doc.emit(buffer);
     
     // buffer.c_str() now contains a null-terminated JSON string!
-    // {"name":"espuck_node_01","device":{"manufacturer":"espuck","power":{"battery":98},"online":true}}
+    // {"name":"espuck_node_01","device":{"manufacturer":"espuck","power":{"battery":98},"temp":22.50,"online":true}}
 }
 
 ```
@@ -505,7 +506,8 @@ parser.parse(json);
 
 * **Zero-Allocation Traversal:** Generating and parsing operate completely without the heap.
 * **Compile-Time Depth Calculation:** Parser bounds checking perfectly auto-sizes to the deepest path requested.
-* **UTF-8 / Unicode Decoding:** Translates `\uXXXX` sequences into valid UTF-8 bytes natively, and passes raw high-byte characters (like `°C` or emojis) through safely.
+* **UTF-8 / Unicode Decoding:** Translates `\uXXXX` sequences (including UTF-16 surrogate pairs like `\uD83D\uDE00`) into valid UTF-8 bytes natively, and passes raw high-byte characters (like `°C` or emojis) through safely.
+* **Fixed-Precision Floats:** Format floating-point values to a specific number of decimal places via `sjson::fixed(val, precision)` (preserving live reference capture for lvalues).
 * **JSONC Extensions:** Natively supports single (`//`) and multi-line (`/* */`) comments.
 * **Trailing Commas:** Safely routes around trailing commas in both objects and arrays.
 * **Nested Objects & Paths:** Limitless object nesting within the boundaries of your RTOS stack.
@@ -514,6 +516,11 @@ parser.parse(json);
 ### 🟡 On the Roadmap (TODO)
 
 * **NDJSON (Newline Delimited JSON):** Implementing a streaming reset so the parser can continuously evaluate a stream of back-to-back JSON objects over a serial or TCP socket.
+* **`std::optional<T>` Support:** Native generation (`node` emits `null` / `node_if` omits when empty) and parsing (`bind` populates `std::nullopt` on `null` or omission).
+* **Parser Error Reporting (`ParseResult`):** Returning a lightweight status (error code and byte offset) from `Parser::parse()` to detect truncated or malformed payloads.
+* **Root-Level Array Parsing & Fixed-Array Binding:** Parsing top-level JSON arrays directly and binding fixed-size arrays (e.g. `std::span<T>` / `std::array<T, N>`) without manual iteration loops.
+* **Custom Type Extension Points & `enum` Support:** Opening `write_json_value` / `coerce_value` via a trait or ADL customization point, plus built-in `enum` serialization/parsing.
+* **C++26 Reflection (`std::meta`) Struct Binding:** Auto-generating `stack_json(...)` and `json_parser(...)` directly from plain C++ structs once compiler/ESP-IDF reflection support lands.
 
 ### 🔴 Out of Scope / Infeasible (The Trade-offs)
 

@@ -198,6 +198,25 @@ bool DynamicNodeBase::next_value(std::string_view& val_to_parse, bool& val_is_nu
   return true;
 }
 
+static bool parse_hex4(std::string_view input, std::size_t pos, uint16_t& out) {
+  if (pos + 4 > input.size()) return false;
+  uint16_t val = 0;
+  for (std::size_t j = 0; j < 4; ++j) {
+    char hc = input[pos + j];
+    val <<= 4;
+    if (hc >= '0' && hc <= '9')
+      val |= static_cast<uint16_t>(hc - '0');
+    else if (hc >= 'a' && hc <= 'f')
+      val |= static_cast<uint16_t>(hc - 'a' + 10);
+    else if (hc >= 'A' && hc <= 'F')
+      val |= static_cast<uint16_t>(hc - 'A' + 10);
+    else
+      return false;
+  }
+  out = val;
+  return true;
+}
+
 std::size_t decode_json_string(std::string_view input, std::span<char> out_buffer) {
   std::size_t out_idx = 0;
   for (std::size_t i = 0; i < input.size() && out_idx < out_buffer.size(); ++i) {
@@ -226,51 +245,55 @@ std::size_t decode_json_string(std::string_view input, std::span<char> out_buffe
           out_buffer[out_idx++] = '\f';
           break;
         case 'u': {
-          // Ensure we have 4 characters left to read
-          if (i + 4 < input.size()) {
-            uint16_t codepoint = 0;
-            bool valid_hex = true;
+          uint16_t unit = 0;
+          if (parse_hex4(input, i + 1, unit)) {
+            i += 4;  // Consume the 4 hex chars
+            uint32_t codepoint = unit;
 
-            for (int j = 1; j <= 4; ++j) {
-              char hc = input[i + j];
-              codepoint <<= 4;
-              if (hc >= '0' && hc <= '9')
-                codepoint |= (hc - '0');
-              else if (hc >= 'a' && hc <= 'f')
-                codepoint |= (hc - 'a' + 10);
-              else if (hc >= 'A' && hc <= 'F')
-                codepoint |= (hc - 'A' + 10);
-              else {
-                valid_hex = false;
-                break;
+            // UTF-16 surrogate pair handling (0xD800-0xDBFF followed by \uDC00-\uDFFF)
+            if (unit >= 0xD800 && unit <= 0xDBFF) {
+              uint16_t low = 0;
+              if (i + 6 < input.size() && input[i + 1] == '\\' && input[i + 2] == 'u' &&
+                  parse_hex4(input, i + 3, low) && low >= 0xDC00 && low <= 0xDFFF) {
+                codepoint = 0x10000u + ((static_cast<uint32_t>(unit - 0xD800u) << 10) |
+                                        static_cast<uint32_t>(low - 0xDC00u));
+                i += 6;  // Consume \uXXXX for the low surrogate
+              } else {
+                codepoint = 0xFFFDu;  // Unpaired high surrogate -> U+FFFD
               }
+            } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
+              codepoint = 0xFFFDu;  // Unpaired low surrogate -> U+FFFD
             }
 
-            if (valid_hex) {
-              i += 4;  // Consume the 4 hex chars
-
-              // 1-byte ASCII (0x0000 - 0x007F)
-              if (codepoint <= 0x7F) {
-                if (out_idx < out_buffer.size())
-                  out_buffer[out_idx++] = static_cast<char>(codepoint);
-              }
-              // 2-byte UTF-8 (0x0080 - 0x07FF)
-              else if (codepoint <= 0x07FF) {
-                if (out_idx + 1 < out_buffer.size()) {
-                  out_buffer[out_idx++] = static_cast<char>(0xC0 | ((codepoint >> 6) & 0x1F));
-                  out_buffer[out_idx++] = static_cast<char>(0x80 | (codepoint & 0x3F));
-                }
-              }
-              // 3-byte UTF-8 (0x0800 - 0xFFFF)
-              else {
-                if (out_idx + 2 < out_buffer.size()) {
-                  out_buffer[out_idx++] = static_cast<char>(0xE0 | ((codepoint >> 12) & 0x0F));
-                  out_buffer[out_idx++] = static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
-                  out_buffer[out_idx++] = static_cast<char>(0x80 | (codepoint & 0x3F));
-                }
-              }
-              break;
+            // 1-byte ASCII (0x0000 - 0x007F)
+            if (codepoint <= 0x7F) {
+              if (out_idx < out_buffer.size()) out_buffer[out_idx++] = static_cast<char>(codepoint);
             }
+            // 2-byte UTF-8 (0x0080 - 0x07FF)
+            else if (codepoint <= 0x07FF) {
+              if (out_idx + 1 < out_buffer.size()) {
+                out_buffer[out_idx++] = static_cast<char>(0xC0 | ((codepoint >> 6) & 0x1F));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | (codepoint & 0x3F));
+              }
+            }
+            // 3-byte UTF-8 (0x0800 - 0xFFFF)
+            else if (codepoint <= 0xFFFF) {
+              if (out_idx + 2 < out_buffer.size()) {
+                out_buffer[out_idx++] = static_cast<char>(0xE0 | ((codepoint >> 12) & 0x0F));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | (codepoint & 0x3F));
+              }
+            }
+            // 4-byte UTF-8 (0x10000 - 0x10FFFF)
+            else {
+              if (out_idx + 3 < out_buffer.size()) {
+                out_buffer[out_idx++] = static_cast<char>(0xF0 | ((codepoint >> 18) & 0x07));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+                out_buffer[out_idx++] = static_cast<char>(0x80 | (codepoint & 0x3F));
+              }
+            }
+            break;
           }
           // Fallback if invalid hex or out of bounds
           out_buffer[out_idx++] = 'u';
