@@ -31,6 +31,13 @@ void write_json_value(Buffer& buffer, std::string_view value);
 void write_json_value(Buffer& buffer, const std::string& value);
 
 // Inlined delegating overloads to avoid trampoline functions in document.o
+inline void write_json_value(Buffer& buffer, char value) {
+  if constexpr (std::is_signed_v<char>) {
+    write_json_value(buffer, static_cast<int>(value));
+  } else {
+    write_json_value(buffer, static_cast<unsigned int>(value));
+  }
+}
 inline void write_json_value(Buffer& buffer, short value) {
   write_json_value(buffer, static_cast<int>(value));
 }

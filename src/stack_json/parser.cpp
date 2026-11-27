@@ -1,7 +1,6 @@
-#include "stack_json/parse.hpp"
-
 #include <charconv>
 
+#include "stack_json/parse.hpp"
 #include "stack_json/path.hpp"
 
 namespace sjson {
@@ -84,7 +83,6 @@ void coerce_value(std::string_view raw_val, bool is_null, unsigned long long& ta
   coerce_int(raw_val, is_null, target);
 }
 
-
 void coerce_value(std::string_view raw_val, bool is_null, float& target) {
   if (is_null) {
     target = 0.0f;
@@ -138,12 +136,12 @@ void DynamicNodeBase::assign(const PathBase&, std::string_view raw_val, bool is_
   iter_started_ = false;
 }
 
-std::string_view DynamicNodeBase::next_array_token(bool& is_str) {
+bool DynamicNodeBase::next_array_token(std::string_view& token_out, bool& is_str) {
   while (!iter_state_.empty() &&
          (is_json_whitespace(iter_state_.front()) || iter_state_.front() == ',')) {
     iter_state_.remove_prefix(1);
   }
-  if (iter_state_.empty() || iter_state_.front() == ']') return {};
+  if (iter_state_.empty() || iter_state_.front() == ']') return false;
 
   is_str = false;
   std::size_t end = 0;
@@ -176,7 +174,8 @@ std::string_view DynamicNodeBase::next_array_token(bool& is_str) {
   if (is_str && token.size() >= 2) {
     token = token.substr(1, token.size() - 2);
   }
-  return token;
+  token_out = token;
+  return true;
 }
 
 bool DynamicNodeBase::next_value(std::string_view& val_to_parse, bool& val_is_null) {
@@ -188,9 +187,8 @@ bool DynamicNodeBase::next_value(std::string_view& val_to_parse, bool& val_is_nu
       iter_started_ = true;
     }
     bool is_str_token = false;
-    val_to_parse = next_array_token(is_str_token);
-    if (val_to_parse.empty()) return false;
-    val_is_null = (val_to_parse == "null");
+    if (!next_array_token(val_to_parse, is_str_token)) return false;
+    val_is_null = !is_str_token && (val_to_parse == "null");
   } else {
     if (iter_started_) return false;
     iter_started_ = true;
@@ -330,7 +328,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
     for (auto* n : nodes) {
       if (n->is_catch_all()) {
         if (!current_key.empty()) catch_all = n;
-      } else if (n->path().matches_parent(current_path)) {
+      } else if (n->path().matches_exact(current_path)) {
         needs_capture = true;
       }
     }
@@ -341,7 +339,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
     std::string_view block = json.substr(i, block_len);
     if (needs_capture) {
       for (auto* n : nodes) {
-        if (!n->is_catch_all() && n->path().matches_parent(current_path)) {
+        if (!n->is_catch_all() && n->path().matches_exact(current_path)) {
           n->assign(current_path, block, false, false);
         }
       }
@@ -360,7 +358,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
       for (auto* n : nodes) {
         if (n->is_catch_all()) {
           if (!current_key.empty()) catch_all = n;
-        } else if (n->path().matches_parent(current_path)) {
+        } else if (n->path().matches_exact(current_path)) {
           n->assign(current_path, val, is_string, is_null);
           matched = true;
           break;

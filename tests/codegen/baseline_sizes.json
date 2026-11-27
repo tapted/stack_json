@@ -1,9 +1,9 @@
 {
   "corpus": {
-    "template_total": 8170,
-    "linked_net_text": 13792,
-    "linked_net_rodata": 3052,
-    "linked_net_total": 16844,
+    "template_total": 8072,
+    "linked_net_text": 13856,
+    "linked_net_rodata": 3068,
+    "linked_net_total": 16924,
     "filesize": 31744
   },
   "library": {
@@ -18,9 +18,9 @@
       "total": 2917
     },
     "parser": {
-      "text": 4799,
+      "text": 4961,
       "rodata": 405,
-      "total": 5204
+      "total": 5366
     },
     "pretty_buffer": {
       "text": 879,
@@ -132,14 +132,14 @@
     },
     "parser_dynamic_node": {
       "template": {
-        "text": 393,
-        "rodata": 34,
-        "total": 427
+        "text": 300,
+        "rodata": 29,
+        "total": 329
       },
       "linked": {
-        "net_text": 3968,
-        "net_rodata": 1020,
-        "net_total": 4988
+        "net_text": 4048,
+        "net_rodata": 1036,
+        "net_total": 5084
       }
     },
     "parser_entity_payload": {

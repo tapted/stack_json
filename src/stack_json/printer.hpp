@@ -5,6 +5,12 @@
 #include <string_view>
 #include <type_traits>
 
+#if defined(__GNUC__) || defined(__clang__)
+#define SJSON_PRINTF_ATTR(fmt_idx, args_idx) __attribute__((format(printf, fmt_idx, args_idx)))
+#else
+#define SJSON_PRINTF_ATTR(fmt_idx, args_idx)
+#endif
+
 namespace sjson {
 class Buffer;
 
@@ -43,7 +49,7 @@ class Printer {
    * @param fmt `printf` format string.
    * @return Number of bytes written (after escaping), or 0 on failure.
    */
-  size_t operator()(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+  size_t operator()(const char* fmt, ...) SJSON_PRINTF_ATTR(2, 3);
 
   /**
    * @brief Formats a `printf`-style string directly into the buffer without
@@ -52,7 +58,7 @@ class Printer {
    * @param fmt `printf` format string.
    * @return Number of bytes written, or 0 on failure.
    */
-  size_t write_raw(const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+  size_t write_raw(const char* fmt, ...) SJSON_PRINTF_ATTR(2, 3);
 
   /**
    * @brief Static helper to `printf` (with JSON escaping) directly into @p
@@ -62,7 +68,7 @@ class Printer {
    * @param fmt `printf` format string.
    * @return Number of bytes written (after escaping), or 0 on failure.
    */
-  static size_t printq(Buffer& buffer, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+  static size_t printq(Buffer& buffer, const char* fmt, ...) SJSON_PRINTF_ATTR(2, 3);
 
   /**
    * @brief Static helper to `printf` (raw, unescaped) directly into @p buffer.
@@ -71,7 +77,7 @@ class Printer {
    * @param fmt `printf` format string.
    * @return Number of bytes written, or 0 on failure.
    */
-  static size_t printx(Buffer& buffer, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+  static size_t printx(Buffer& buffer, const char* fmt, ...) SJSON_PRINTF_ATTR(2, 3);
 
   /**
    * @brief Formats a `time_t` timestamp as an ISO-8601 UTC string into @p

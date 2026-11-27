@@ -768,3 +768,63 @@ TEST(ParserTest, CommentsWhitespaceDepthOverflowAndMalformedEdgeCases) {
     EXPECT_EQ(inner_x.as<int>(), 1);
   }
 }
+
+TEST(ParserTest, NestedBindDoesNotFalseMatchParent) {
+  std::string name = "initial";
+  int count = 99;
+  auto p = json_parser(bind(path("device", "name"), name), bind(path("device", "count"), count));
+
+  // Empty parent object must NOT trigger child bindings
+  p.parse(R"({"device":{}})");
+  EXPECT_FALSE(p.was_set<0>());
+  EXPECT_FALSE(p.was_set<1>());
+  EXPECT_EQ(name, "initial");
+  EXPECT_EQ(count, 99);
+
+  // Parent key as scalar or null must NOT trigger child bindings
+  p.parse(R"({"device":"not_an_object"})");
+  EXPECT_FALSE(p.was_set<0>());
+  EXPECT_EQ(name, "initial");
+
+  p.parse(R"({"device":null})");
+  EXPECT_FALSE(p.was_set<0>());
+  EXPECT_FALSE(p.was_null<0>());
+  EXPECT_EQ(name, "initial");
+}
+
+TEST(ParserTest, DynamicArrayEmptyStringAndQuotedNull) {
+  auto arr = bind("arr");
+  json_parser(arr).parse(R"({"arr":["a","","null",null,"b"]})");
+
+  std::vector<std::string> items;
+  std::string s = "sentinel";
+  while (arr >> s) {
+    items.push_back(s);
+    s = "sentinel";
+  }
+
+  ASSERT_EQ(items.size(), 5u);
+  EXPECT_EQ(items[0], "a");
+  EXPECT_EQ(items[1], "");
+  EXPECT_EQ(items[2], "null");  // Quoted "null" is a string, not JSON null
+  EXPECT_EQ(items[3], "");      // Bare null resets target string to empty
+  EXPECT_EQ(items[4], "b");
+}
+
+TEST(ParserTest, InvalidCoercionPreservesNarrowTargetsAndStringViewKeys) {
+  uint8_t u8 = 77;
+  int16_t i16 = -55;
+  int i32 = 123;
+  std::string_view k_u8 = "u8";
+  std::string k_i16 = "i16";
+  auto dyn_key = bind(k_u8);
+
+  auto p = json_parser(bind(k_u8, u8), bind(k_i16, i16), bind("i32", i32));
+  p.parse(R"({"u8":"abc","i16":"xyz","i32":"nope"})");
+  EXPECT_EQ(u8, 77);
+  EXPECT_EQ(i16, -55);
+  EXPECT_EQ(i32, 123);
+
+  json_parser(dyn_key).parse(R"({"u8":"ok"})");
+  EXPECT_EQ(dyn_key.as<std::string>(), "ok");
+}

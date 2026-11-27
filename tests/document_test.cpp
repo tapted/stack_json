@@ -766,4 +766,50 @@ TEST(FormatTest, PrinterMethodsEscapesAndOverflows) {
     EXPECT_EQ(Printer::printq(buf, "a\n\nb"), 0u);
     EXPECT_TRUE(buf.bad());
   }
+
+  // Printer::printt generic helper (string, signed, unsigned, float)
+  {
+    StackBuffer<64> buf;
+    EXPECT_GT(Printer::printt(buf, "s="), 0u);
+    EXPECT_GT(Printer::printt(buf, -7), 0u);
+    EXPECT_GT(Printer::printt(buf, ",u="), 0u);
+    EXPECT_GT(Printer::printt(buf, 9u), 0u);
+    EXPECT_GT(Printer::printt(buf, ",f="), 0u);
+    EXPECT_GT(Printer::printt(buf, 1.5), 0u);
+    EXPECT_EQ(buf.view(), "s=-7,u=9,f=1.5");
+  }
+}
+
+TEST(DocumentTest, CharNonFiniteFloatsStringViewKeysAndBadBufferGuards) {
+  // char, NaN, +Inf, -Inf, and std::string_view / std::string root keys
+  char ch = 'A';
+  double nan_val = std::numeric_limits<double>::quiet_NaN();
+  double inf_val = std::numeric_limits<double>::infinity();
+  std::string_view sv_key = "sv_k";
+  std::string str_key = "str_k";
+  const char* opt_ok = "yes";
+
+  auto doc = stack_json(node("c", ch), node("nan", nan_val), node("inf", inf_val),
+                        node("ninf", -inf_val), node(sv_key, 1), node(str_key, 2),
+                        node_if(true, sv_key, 3), node_if(str_key, opt_ok));
+  StackBuffer<256> buf;
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(
+      buf.view(),
+      R"({"c":65,"nan":null,"inf":null,"ninf":null,"sv_k":1,"str_k":2,"sv_k":3,"str_k":"yes"})");
+
+  // StackBuffer ignores subsequent writes and returns empty span once bad()
+  auto flat = stack_json(node("aa", 12345), node("bb", 67890u));
+  StackBuffer<18> b18;  // 1 byte left after '{"aa":12345,"bb":', write_unsigned fails
+  EXPECT_EQ(flat.emit(b18), 0u);
+  EXPECT_TRUE(b18.bad());
+  EXPECT_EQ(b18.write("x"), 0u);
+  EXPECT_TRUE(b18.get_write_span().empty());
+
+  // Nested leaf value overflow also returns 0
+  auto nested = stack_json(node(path("a", "b"), 123456));
+  StackBuffer<13> nb;  // fits '{"a":{"b":', fails on 123456
+  EXPECT_EQ(nested.emit(nb), 0u);
+  EXPECT_TRUE(nb.bad());
 }

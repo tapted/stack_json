@@ -47,6 +47,11 @@ class PathBase {
     }
     return true;
   }
+
+  /// @brief Returns `true` if this path has the exact same depth and segments as @p other.
+  bool matches_exact(const PathBase& other) const {
+    return size_ == other.size_ && matches_parent(other);
+  }
 };
 
 }  // namespace sjson

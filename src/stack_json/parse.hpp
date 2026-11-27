@@ -498,7 +498,7 @@ class DynamicNodeBase : public ParseNodeBase {
   }
 
  private:
-  std::string_view next_array_token(bool& is_str);
+  bool next_array_token(std::string_view& token_out, bool& is_str);
   bool next_value(std::string_view& val_to_parse, bool& val_is_null);
 };
 
@@ -518,6 +518,7 @@ namespace sjson {
  * @param target Variable populated during `Parser::parse()`.
  */
 template <typename PathT, typename TargetT>
+  requires std::is_convertible_v<PathT, PathBase>
 auto bind(PathT&& p, TargetT& target) {
   return BindNode<std::decay_t<PathT>, TargetT>(std::forward<PathT>(p), target);
 }
@@ -525,9 +526,10 @@ auto bind(PathT&& p, TargetT& target) {
 /**
  * @brief Root-key shorthand for `bind(path(root_key), target)`.
  */
-template <typename TargetT>
-auto bind(const char* root_key, TargetT& target) {
-  return bind(path(root_key), target);
+template <typename KeyT, typename TargetT>
+  requires(!std::is_convertible_v<KeyT, PathBase>)
+auto bind(KeyT&& root_key, TargetT& target) {
+  return bind(path(std::forward<KeyT>(root_key)), target);
 }
 
 /**
@@ -538,6 +540,7 @@ auto bind(const char* root_key, TargetT& target) {
  * @return A `DynamicNode` (subclass of `DynamicNodeBase`) to inspect after parsing.
  */
 template <typename PathT>
+  requires std::is_convertible_v<PathT, PathBase>
 auto bind(PathT&& p) {
   return DynamicNode<std::decay_t<PathT>>(std::forward<PathT>(p));
 }
@@ -545,8 +548,10 @@ auto bind(PathT&& p) {
 /**
  * @brief Root-key shorthand for dynamic `bind(path(root_key))`.
  */
-inline auto bind(const char* root_key) {
-  return bind(path(root_key));
+template <typename KeyT>
+  requires(!std::is_convertible_v<KeyT, PathBase>)
+auto bind(KeyT&& root_key) {
+  return bind(path(std::forward<KeyT>(root_key)));
 }
 
 /**
@@ -557,6 +562,9 @@ inline auto bind(const char* root_key) {
  */
 template <typename Callback>
 auto bind_unknown(Callback&& cb) {
+  static_assert(std::is_invocable_v<std::decay_t<Callback>, const PathBase&, DynamicNodeBase&>,
+                "StackJson Error: bind_unknown() callback must be invocable with "
+                "(const sjson::PathBase&, sjson::DynamicNodeBase&).");
   return UnknownBindNode<std::decay_t<Callback>>(std::forward<Callback>(cb));
 }
 
@@ -568,6 +576,9 @@ auto bind_unknown(Callback&& cb) {
  */
 template <typename... Nodes>
 auto json_parser(Nodes&&... nodes) {
+  static_assert((std::is_base_of_v<ParseNodeBase, std::decay_t<Nodes>> && ...),
+                "StackJson Error: All arguments to json_parser() must be bindings from bind() or "
+                "bind_unknown(), or a catch-all callback as the first argument.");
   return Parser<Nodes...>(std::forward<Nodes>(nodes)...);
 }
 
@@ -578,9 +589,13 @@ auto json_parser(Nodes&&... nodes) {
  * @tparam First Callable with signature `void(const PathBase&, DynamicNodeBase&)`.
  * @tparam Rest Explicit `bind()` nodes.
  */
-template <typename First, typename... Rest,
-          typename = std::enable_if_t<!std::is_base_of_v<ParseNodeBase, std::decay_t<First>>>>
+template <typename First, typename... Rest>
+  requires(!std::is_base_of_v<ParseNodeBase, std::decay_t<First>> &&
+           std::is_invocable_v<std::decay_t<First>, const PathBase&, DynamicNodeBase&>)
 auto json_parser(First&& cb, Rest&&... rest) {
+  static_assert((std::is_base_of_v<ParseNodeBase, std::decay_t<Rest>> && ...),
+                "StackJson Error: All arguments after the catch-all callback in json_parser() "
+                "must be bindings created by bind().");
   return Parser<UnknownBindNode<std::decay_t<First>>, Rest...>(
       bind_unknown(std::forward<First>(cb)), std::forward<Rest>(rest)...);
 }

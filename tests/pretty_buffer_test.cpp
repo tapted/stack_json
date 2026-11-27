@@ -75,5 +75,46 @@ TEST(PrettyBufferTest, DirectWriteEdgeCasesAndOverflow) {
     PrettyBuffer pretty(raw, 2);
     EXPECT_EQ(pretty.write("1234"), 0u);
     EXPECT_TRUE(raw.bad());
+    EXPECT_TRUE(pretty.bad());
+    EXPECT_TRUE(pretty.get_write_span().empty());
+    EXPECT_EQ(pretty.write("x"), 0u);
+  }
+
+  // Overflow at every structural write point propagates bad() to PrettyBuffer
+  for (std::string_view payload :
+       {std::string_view("{\"a\":1,\"b\":[2]}"), std::string_view("{}")}) {
+    StackBuffer<1> raw1;
+    PrettyBuffer p1(raw1, 2);
+    EXPECT_EQ(p1.write(payload), 0u);
+    EXPECT_TRUE(p1.bad());
+    EXPECT_TRUE(raw1.bad());
+  }
+  {
+    // Overflow inside write_indent after '{'
+    StackBuffer<3> raw;
+    PrettyBuffer pretty(raw, 4);
+    EXPECT_EQ(pretty.write("{"), 0u);
+    EXPECT_TRUE(pretty.bad());
+  }
+  {
+    // Overflow on ':' -> ": "
+    StackBuffer<6> raw;
+    PrettyBuffer pretty(raw, 2);
+    EXPECT_EQ(pretty.write("{\"a\":1}"), 0u);
+    EXPECT_TRUE(pretty.bad());
+  }
+  {
+    // Overflow on ',' -> ",\n" and indent
+    StackBuffer<11> raw;
+    PrettyBuffer pretty(raw, 2);
+    EXPECT_EQ(pretty.write("{\"a\":1,\"b\":2}"), 0u);
+    EXPECT_TRUE(pretty.bad());
+  }
+  {
+    // Overflow on '}' newline / indent / closing brace
+    StackBuffer<10> raw;
+    PrettyBuffer pretty(raw, 2);
+    EXPECT_EQ(pretty.write("{\"a\":1}"), 0u);
+    EXPECT_TRUE(pretty.bad());
   }
 }

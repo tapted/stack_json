@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstring>
 #include <type_traits>
 
@@ -28,6 +29,7 @@ static bool emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBas
     if (n_depth == c_depth + 1) {
       // Direct child leaf
       n->emit_value(buffer);
+      if (buffer.bad()) return false;
     } else {
       // Intermediate object required
       if (!buffer.write("{")) return false;
@@ -70,6 +72,7 @@ size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
       if (!buffer.write_escaped(p.get_element(0))) return 0;
       if (!buffer.write(":")) return 0;
       n->emit_value(buffer);
+      if (buffer.bad()) return 0;
       is_first = false;
     }
     if (!buffer.write("}")) return 0;
@@ -175,6 +178,10 @@ void write_json_value(Buffer& buffer, unsigned long long value) {
   write_unsigned(buffer, value);
 }
 void write_json_value(Buffer& buffer, double value) {
+  if (!std::isfinite(value)) {
+    buffer.write("null");
+    return;
+  }
   Printer::printx(buffer, "%g", value);
 }
 void write_json_value(Buffer& buffer, bool value) {

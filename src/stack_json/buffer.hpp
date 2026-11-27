@@ -185,7 +185,7 @@ class StackBuffer : public Buffer {
    * @return Number of bytes written, or 0 (and `bad()` set) if the buffer is full.
    */
   size_t write(std::string_view str) override {
-    if (head_ + str.size() > MaxSize) return fail();
+    if (bad() || head_ + str.size() > MaxSize) return fail();
     std::copy(str.begin(), str.end(), buffer_ + head_);
     head_ += str.size();
     return str.size();
@@ -211,9 +211,9 @@ class StackBuffer : public Buffer {
     return buffer_;
   }
 
-  /// @brief Returns a writable span over the remaining capacity (zero if full).
+  /// @brief Returns a writable span over the remaining capacity (zero if full or bad).
   std::span<char> get_write_span() override {
-    if (head_ >= MaxSize) return {};
+    if (bad() || head_ >= MaxSize) return {};
     return std::span<char>(buffer_ + head_, MaxSize - head_);
   }
 

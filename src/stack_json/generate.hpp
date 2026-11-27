@@ -450,6 +450,7 @@ namespace sjson {
  * @param val Value to emit at @p p.
  */
 template <typename PathT, typename ValueT>
+  requires std::is_convertible_v<PathT, PathBase>
 auto node(PathT&& p, ValueT&& val) {
   using ValType = node_value_t<ValueT>;
   return ValueNode<std::decay_t<PathT>, ValType>(std::forward<PathT>(p),
@@ -459,13 +460,15 @@ auto node(PathT&& p, ValueT&& val) {
 /**
  * @brief Root-key shorthand for `node(path(root_key), val)`.
  *
+ * @tparam KeyT String-like key (`const char*`, `std::string_view`, lvalue `std::string`).
  * @tparam ValueT Any supported JSON value type.
  * @param root_key Top-level JSON property name.
  * @param val Value to emit.
  */
-template <typename ValueT>
-auto node(const char* root_key, ValueT&& val) {
-  return node(path(root_key), std::forward<ValueT>(val));
+template <typename KeyT, typename ValueT>
+  requires(!std::is_convertible_v<KeyT, PathBase>)
+auto node(KeyT&& root_key, ValueT&& val) {
+  return node(path(std::forward<KeyT>(root_key)), std::forward<ValueT>(val));
 }
 
 /**
@@ -478,6 +481,7 @@ auto node(const char* root_key, ValueT&& val) {
  * @param val Value to emit when @p condition is `true`.
  */
 template <typename PathT, typename ValueT>
+  requires std::is_convertible_v<PathT, PathBase>
 auto node_if(bool condition, PathT&& p, ValueT&& val) {
   auto n = node(std::forward<PathT>(p), std::forward<ValueT>(val));
   n.set_omitted(!condition);
@@ -487,9 +491,10 @@ auto node_if(bool condition, PathT&& p, ValueT&& val) {
 /**
  * @brief Root-key shorthand for `node_if(condition, path(root_key), val)`.
  */
-template <typename ValueT>
-auto node_if(bool condition, const char* root_key, ValueT&& val) {
-  return node_if(condition, path(root_key), std::forward<ValueT>(val));
+template <typename KeyT, typename ValueT>
+  requires(!std::is_convertible_v<KeyT, PathBase>)
+auto node_if(bool condition, KeyT&& root_key, ValueT&& val) {
+  return node_if(condition, path(std::forward<KeyT>(root_key)), std::forward<ValueT>(val));
 }
 
 /**
@@ -500,21 +505,26 @@ auto node_if(bool condition, const char* root_key, ValueT&& val) {
  * @param val C-string pointer; if `nullptr`, the key is omitted.
  */
 template <typename PathT>
+  requires std::is_convertible_v<PathT, PathBase>
 auto node_if(PathT&& p, const char* val) {
   // std::move forces ValueT to deduce as 'const char*' instead of 'const char*&'
-  // This guarantees the node copies the pointer itself, rather than referencing the local variable.
+  // This guarantees the node copies the pointer itself, rather than referencing the local
+  // variable.
   return node_if(val != nullptr, std::forward<PathT>(p), std::move(val));
 }
 
 /**
  * @brief Root-key null-pointer shorthand: omits the key if @p val is `nullptr`.
  */
-inline auto node_if(const char* root_key, const char* val) {
-  return node_if(val != nullptr, path(root_key), std::move(val));
+template <typename KeyT>
+  requires(!std::is_convertible_v<KeyT, PathBase>)
+auto node_if(KeyT&& root_key, const char* val) {
+  return node_if(val != nullptr, path(std::forward<KeyT>(root_key)), std::move(val));
 }
 
 /**
- * @brief Wraps a contiguous container (e.g. `std::vector`, `std::array`, C-array) as a JSON array.
+ * @brief Wraps a contiguous container (e.g. `std::vector`, `std::array`, C-array) as a JSON
+ * array.
  *
  * @details Captures a zero-copy `std::span` over the lvalue container.
  * @tparam Container Any contiguous container supporting `std::data()` and `std::size()`.
@@ -540,7 +550,8 @@ auto span_array(std::span<ElementT> s) {
 /**
  * @brief Creates a compile-time heterogeneous JSON array.
  *
- * @tparam Elements Element types (may be mixed primitives, strings, documents, or nested arrays).
+ * @tparam Elements Element types (may be mixed primitives, strings, documents, or nested
+ * arrays).
  * @param elems Elements captured by reference via perfect forwarding.
  */
 template <typename... Elements>
