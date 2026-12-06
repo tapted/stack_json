@@ -314,6 +314,27 @@ TEST(FormatTest, PrintfCallbackEscaping) {
       R"({"name":"Sensor","unique_id":"espuck_temp_01","chaotic_topic":"home/state\n\"quoted\"","print_twice":"repeat me and again"})");
 }
 
+TEST(FormatTest, PrinterWriteAndRawMode) {
+  // 1. Inside JSON (escaped = true by default): write(string_view) and write(char) escape safely.
+  auto doc = stack_json(node("text", [&](auto& print) {
+    print.write("a\"b\\c\n");
+    print.write('\t');
+    print.write("plain");
+  }));
+
+  StackBuffer<128> json_buf;
+  doc.emit(json_buf);
+  EXPECT_EQ(json_buf.view(), R"({"text":"a\"b\\c\n\tplain"})");
+
+  // 2. Outside JSON (escaped = false): both operator() and write() emit raw unescaped bytes.
+  StackBuffer<128> raw_buf;
+  sjson::Printer raw_printer(raw_buf, /*escaped=*/false);
+  raw_printer.write("a\"b\\");
+  raw_printer.write('/');
+  raw_printer("%s\n", "end");
+  EXPECT_EQ(raw_buf.view(), "a\"b\\/end\n");
+}
+
 TEST(NodeIfTest, RootKeyCondition) {
   bool is_active = true;
   bool is_hidden = false;

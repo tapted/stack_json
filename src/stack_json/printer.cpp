@@ -8,8 +8,58 @@
 
 namespace sjson {
 
-size_t Printer::write(Buffer& buffer, std::string_view str) {
+size_t Printer::write_buf(Buffer& buffer, std::string_view str) {
   return buffer.write(str);
+}
+
+size_t Printer::write(std::string_view str) {
+  if (buffer_.bad() || str.empty()) return 0;
+  if (!escaped_) return buffer_.write(str);
+
+  const size_t before = buffer_.length();
+  std::size_t start = 0;
+  for (std::size_t i = 0; i < str.size(); ++i) {
+    uint8_t c = static_cast<uint8_t>(str[i]);
+    if (c == '"' || c == '\\' || c <= 0x1F) {
+      if (i > start) {
+        buffer_.write(str.substr(start, i - start));
+      }
+      switch (c) {
+        case '"':
+          buffer_.write("\\\"");
+          break;
+        case '\\':
+          buffer_.write("\\\\");
+          break;
+        case '\b':
+          buffer_.write("\\b");
+          break;
+        case '\f':
+          buffer_.write("\\f");
+          break;
+        case '\n':
+          buffer_.write("\\n");
+          break;
+        case '\r':
+          buffer_.write("\\r");
+          break;
+        case '\t':
+          buffer_.write("\\t");
+          break;
+        default: {
+          char hex_buf[7];
+          std::snprintf(hex_buf, sizeof(hex_buf), "\\u%04x", static_cast<unsigned char>(c));
+          buffer_.write(std::string_view(hex_buf, 6));
+          break;
+        }
+      }
+      start = i + 1;
+    }
+  }
+  if (start < str.size()) {
+    buffer_.write(str.substr(start));
+  }
+  return buffer_.bad() ? 0 : buffer_.length() - before;
 }
 
 size_t Printer::vprint(bool escaped, const char* fmt, va_list args) {
@@ -96,7 +146,7 @@ size_t Printer::vprint(bool escaped, const char* fmt, va_list args) {
 size_t Printer::operator()(const char* fmt, ...) {
   va_list args;
   va_start(args, fmt);
-  size_t written = vprint(true, fmt, args);
+  size_t written = vprint(escaped_, fmt, args);
   va_end(args);
   return written;
 }
