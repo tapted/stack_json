@@ -45,6 +45,15 @@ class FixedFloat {
   }
 };
 
+class RawJson {
+  std::string_view raw_;
+
+ public:
+  constexpr explicit RawJson(std::string_view raw) : raw_(raw) {}
+
+  void emit_value(Buffer& buffer) const { buffer.write(raw_); }
+};
+
 // Inlined delegating overloads to avoid trampoline functions in document.o
 inline void write_json_value(Buffer& buffer, char value) {
   if constexpr (std::is_signed_v<char>) {
@@ -101,6 +110,9 @@ void write_json_value(Buffer& buffer, T&& value) {
     ArrayEmitter emitter(buffer);
     value(emitter);
     buffer.write("]");
+  } else if constexpr (std::is_invocable_v<DecayedT, Buffer&>) {
+    // inline raw JSON streaming support: `node("key", [&](Buffer& buf) { emit_obj(buf); })`
+    value(buffer);
   } else {
     // Nested Documents and ArrayDocuments
     static_assert(

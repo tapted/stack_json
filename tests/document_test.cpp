@@ -864,3 +864,30 @@ TEST(DocumentTest, FixedFloatPrecision) {
   EXPECT_EQ(small_doc.emit(small_buf), 0u);
   EXPECT_TRUE(small_buf.bad());
 }
+
+TEST(DocumentTest, RawJsonAndBufferCallback) {
+  std::string prebuilt = R"({"nested":true,"count":3})";
+  auto doc = stack_json(
+      node("raw_obj", raw_json(prebuilt)),
+      node("raw_arr", raw_json("[1,2,3]")),
+      node("streamed", [](Buffer& b) { b.write(R"({"inline":"ok"})"); }),
+      node("list", stack_array(raw_json(R"({"a":1})"), [](Buffer& b) { b.write("42"); })));
+
+  StackBuffer<256> buf;
+  doc.emit(buf);
+  EXPECT_FALSE(buf.bad());
+  EXPECT_EQ(
+      buf.view(),
+      R"({"raw_obj":{"nested":true,"count":3},"raw_arr":[1,2,3],"streamed":{"inline":"ok"},"list":[{"a":1},42]})");
+
+  // Guardrail: passing a temporary std::string to raw_json() must be rejected at compile time.
+  auto check_rvalue = []<typename T>() { return requires(T&& v) { raw_json(std::forward<T>(v)); }; };
+  static_assert(!check_rvalue.template operator()<std::string>());
+  static_assert(check_rvalue.template operator()<const std::string&>());
+  static_assert(check_rvalue.template operator()<std::string_view>());
+
+  // Verify Buffer::write_escaped() emits surrounding double quotes as documented.
+  StackBuffer<64> esc_buf;
+  EXPECT_EQ(esc_buf.write_escaped("a\"b\nc"), 9u);
+  EXPECT_EQ(esc_buf.view(), R"("a\"b\nc")");
+}

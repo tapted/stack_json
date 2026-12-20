@@ -27,15 +27,15 @@ class Buffer {
   virtual ~Buffer() = default;
 
   /**
-   * @brief Writes @p str with JSON string escaping applied in-place.
+   * @brief Writes @p str as a quoted JSON string with escaping applied in-place.
    *
-   * @details Special characters (`"`, `\`, and control characters) are
-   * expanded to their `\uXXXX` / shorthand escape sequences directly into
-   * the buffer's unused tail region. The outer quote characters are **not**
-   * emitted — the caller is responsible for them.
+   * @details Emits the surrounding double-quote (`"`) characters automatically and
+   * expands special characters (`"`, `\`, and control characters) to their `\uXXXX`
+   * / shorthand escape sequences directly into the buffer's unused tail region.
+   * For unquoted escaped output, use `sjson::Printer`.
    *
    * @param str The raw (unescaped) string to write.
-   * @return Number of bytes written (after escaping), or 0 on failure.
+   * @return Number of bytes written (including outer quotes and escapes), or 0 on failure.
    */
   size_t write_escaped(std::string_view str);
 

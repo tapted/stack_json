@@ -588,6 +588,25 @@ constexpr auto fixed(T&& val, uint8_t precision) {
 }
 
 /**
+ * @brief Wraps a pre-serialized JSON fragment (`std::string_view`) to emit verbatim without
+ *        quoting or escaping.
+ *
+ * @details Useful for embedding an already-valid JSON object/array (for example, a pre-rendered
+ * `StackBuffer`/`DynamicBuffer` or a `DynamicNode::raw()` view from the parser) as the value of a
+ * `node()` or array element. Passing a temporary `std::string` is deleted to prevent dangling
+ * views.
+ *
+ * @param raw Pre-serialized, valid JSON fragment.
+ */
+template <typename T>
+  requires(std::is_convertible_v<T, std::string_view> &&
+           !(std::is_rvalue_reference_v<T&&> &&
+             std::is_same_v<std::remove_cvref_t<T>, std::string>))
+constexpr RawJson raw_json(T&& raw) {
+  return RawJson(std::string_view(std::forward<T>(raw)));
+}
+
+/**
  * @brief Assembles a JSON object document from a pack of `node()` / `node_if()` nodes.
  *
  * @tparam Nodes Node types (must inherit from `NodeBase`).

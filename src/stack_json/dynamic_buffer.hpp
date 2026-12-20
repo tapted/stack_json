@@ -48,6 +48,9 @@ struct PsramAllocator {
     if (auto* p = static_cast<T*>(heap_caps_malloc(n * sizeof(T), MALLOC_CAP_SPIRAM))) {
       return p;
     }
+    if (auto* p = static_cast<T*>(heap_caps_malloc(n * sizeof(T), MALLOC_CAP_DEFAULT))) {
+      return p;
+    }
 
     ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     return nullptr;

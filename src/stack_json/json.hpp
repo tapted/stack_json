@@ -15,6 +15,7 @@ using sjson::json_parser;
 using sjson::node;
 using sjson::node_if;
 using sjson::path;
+using sjson::raw_json;
 using sjson::span_array;
 using sjson::stack_array;
 using sjson::stack_json;
