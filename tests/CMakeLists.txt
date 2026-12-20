@@ -10,6 +10,7 @@ FetchContent_MakeAvailable(googletest)
 # --- Unit Tests ---
 add_executable(stack_json_tests
     builder_test.cpp
+    chunked_buffer_test.cpp
     document_test.cpp
     dynamic_buffer_test.cpp
     parser_test.cpp
@@ -49,6 +50,7 @@ endif()
 add_executable(stack_json_perf
     perf/perf_main.cpp
     ${CMAKE_SOURCE_DIR}/src/stack_json/buffer.cpp
+    ${CMAKE_SOURCE_DIR}/src/stack_json/chunked_buffer.cpp
     ${CMAKE_SOURCE_DIR}/src/stack_json/document.cpp
     ${CMAKE_SOURCE_DIR}/src/stack_json/parser.cpp
     ${CMAKE_SOURCE_DIR}/src/stack_json/pretty_buffer.cpp

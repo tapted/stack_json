@@ -1,5 +1,6 @@
 set(STACK_JSON_SRCS
     "src/stack_json/buffer.cpp"
+    "src/stack_json/chunked_buffer.cpp"
     "src/stack_json/document.cpp"
     "src/stack_json/parser.cpp"
     "src/stack_json/pretty_buffer.cpp"

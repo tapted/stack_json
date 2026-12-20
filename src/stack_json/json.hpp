@@ -10,6 +10,7 @@
 using sjson::bind;
 using sjson::bind_unknown;
 using sjson::Builder;
+using sjson::ChunkedBuffer;
 using sjson::fixed;
 using sjson::json_parser;
 using sjson::node;

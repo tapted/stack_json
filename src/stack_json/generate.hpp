@@ -426,6 +426,7 @@
 #include "stack_json/array_emitter.hpp"
 #include "stack_json/buffer.hpp"
 #include "stack_json/builder.hpp"
+#include "stack_json/chunked_buffer.hpp"
 #include "stack_json/detail/document_impl.hpp"
 #include "stack_json/detail/node_impl.hpp"
 #include "stack_json/detail/value_impl.hpp"
