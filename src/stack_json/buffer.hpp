@@ -96,6 +96,12 @@ class Buffer {
    */
   virtual size_t length() const = 0;
 
+  /// @brief Returns the number of bytes written so far (alias for `length()`).
+  size_t size() const { return length(); }
+
+  /// @brief Returns `true` if no bytes have been written yet.
+  [[nodiscard]] bool empty() const { return length() == 0; }
+
   /**
    * @brief Returns `true` if the buffer is in a failed state.
    *
@@ -105,6 +111,9 @@ class Buffer {
    * @return `true` if a previous write failed, `false` otherwise.
    */
   bool bad() const { return bad_; }
+
+  /// @brief Returns `true` if the buffer has not failed (`!bad()`).
+  explicit operator bool() const noexcept { return !bad_; }
 
   /**
    * @brief Resets the failure flag.
@@ -164,6 +173,14 @@ class StackBuffer : public Buffer {
   std::size_t head_ = 0;
 
  public:
+  using value_type = char;
+  using size_type = std::size_t;
+  using difference_type = std::ptrdiff_t;
+  using const_pointer = const char*;
+  using const_reference = const char&;
+  using iterator = const char*;
+  using const_iterator = const char*;
+
   constexpr StackBuffer() = default;
 
   /**
@@ -177,6 +194,9 @@ class StackBuffer : public Buffer {
     clear_fail();
     head_ = 0;
   }
+
+  /// @brief Alias for `reset()`: clears the buffer and resets the failure flag.
+  void clear() { reset(); }
 
   /**
    * @brief Writes @p str to the buffer if capacity permits.
@@ -225,6 +245,26 @@ class StackBuffer : public Buffer {
 
   /// @brief Returns the number of bytes written.
   size_t length() const override { return head_; }
+
+  /// @brief Returns the number of bytes written (non-virtual alias for `length()`).
+  size_t size() const noexcept { return head_; }
+
+  /// @brief Returns `true` if no bytes have been written.
+  [[nodiscard]] bool empty() const noexcept { return head_ == 0; }
+
+  /// @brief Returns the maximum number of bytes this stack buffer can hold.
+  static constexpr size_t capacity() noexcept { return MaxSize; }
+
+  /// @brief Returns a pointer to the start of the written bytes.
+  const char* data() const noexcept { return buffer_; }
+
+  const char* begin() const noexcept { return buffer_; }
+  const char* end() const noexcept { return buffer_ + head_; }
+  const char* cbegin() const noexcept { return buffer_; }
+  const char* cend() const noexcept { return buffer_ + head_; }
+
+  /// @brief Implicit conversion to `std::string_view` over the written bytes.
+  operator std::string_view() const noexcept { return view(); }
 };
 
 }  // namespace sjson

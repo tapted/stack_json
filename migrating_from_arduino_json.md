@@ -174,8 +174,7 @@ for (int v : doc["data"].as&lt;JsonArray&gt;()) {
       <td>
 <pre lang="cpp">auto arr_node = bind("data");
 json_parser(arr_node).parse(payload);
-int v;
-while (arr_node &gt;&gt; v) {
+for (int v : arr_node.elements&lt;int&gt;()) {
   Serial.println(v);
 }</pre>
       </td>
@@ -211,9 +210,8 @@ auto parser = json_parser(
         std::string_view key = path.back();
 
         if (node.is_array()) {
-            int item;
-            while (node >> item) {
-                printf("Array %.*s item: %d\n", key.size(), key.data(), item);
+            for (int item : node.elements<int>()) {
+                printf("Array %.*s item: %d\n", (int)key.size(), key.data(), item);
             }
         } else {
             // Extract the raw JSON substring exactly as captured

@@ -178,6 +178,8 @@ TEST(PathTest, StandardCollectionConceptsAndConstexpr) {
   static_assert(pb.last(2).front() == "power");
   static_assert(pb.subspan(1, 1).front() == "power");
   static_assert(pb.subspan(1).size() == 2);
+  static_assert(pb.parent() == pb.first(2));
+  static_assert(pb.starts_with(pb.first(2)));
   static_assert(pb.matches_parent(pb.first(2)));
   static_assert(pb.matches_exact(sp));
   static_assert(pb == sp);
@@ -188,6 +190,7 @@ TEST(PathTest, StandardCollectionConceptsAndConstexpr) {
   constexpr PathBase empty_pb;
   static_assert(empty_pb.empty());
   static_assert(empty_pb.size() == 0);
+  static_assert(empty_pb.parent().empty());
   static_assert(empty_pb.begin() == empty_pb.end());
 
   SUCCEED();
@@ -250,12 +253,16 @@ TEST(PathTest, PathBaseCollectionOperations) {
   std::vector<std::string_view> rev_vec(rev_view.begin(), rev_view.end());
   EXPECT_EQ(rev_vec, reversed);
 
-  // Subviews: first, last, subspan
+  // Subviews: first, last, subspan, parent
   EXPECT_EQ(p.first(2), path("a", "b"));
   EXPECT_EQ(p.last(2), path("c", "d"));
   EXPECT_EQ(p.subspan(1, 2), path("b", "c"));
   EXPECT_EQ(p.subspan(2), path("c", "d"));
   EXPECT_TRUE(p.subspan(4).empty());
+  EXPECT_EQ(p.parent(), path("a", "b", "c"));
+  EXPECT_TRUE(empty_path.parent().empty());
+  EXPECT_TRUE(p.starts_with(path("a", "b")));
+  EXPECT_FALSE(p.starts_with(path("a", "x")));
 
   // PathView inherits collection operations
   PathView pv(p, 2);
@@ -336,11 +343,52 @@ TEST(PathTest, StaticPathCollectionOperations) {
   EXPECT_EQ(sp.last(1), path("temp"));
   EXPECT_EQ(sp.subspan(1, 1), path("sensors"));
   EXPECT_EQ(sp.subspan(1), path("sensors", "temp"));
+  EXPECT_EQ(sp.parent(), path("device", "sensors"));
+  EXPECT_TRUE(sp.starts_with(path("device")));
+  EXPECT_FALSE(sp.starts_with(path("other")));
 
   StaticPath<0> empty_sp;
   EXPECT_TRUE(empty_sp.empty());
   EXPECT_EQ(empty_sp.size(), 0u);
+  EXPECT_TRUE(empty_sp.parent().empty());
   EXPECT_EQ(empty_sp.begin(), empty_sp.end());
+}
+
+TEST(BufferTest, StandardCollectionObserversAndBool) {
+  static_assert(std::ranges::contiguous_range<StackBuffer<32>>);
+  static_assert(std::ranges::sized_range<StackBuffer<32>>);
+  static_assert(StackBuffer<32>::capacity() == 32u);
+
+  StackBuffer<16> buf;
+  Buffer& base = buf;
+  EXPECT_TRUE(buf.empty());
+  EXPECT_EQ(buf.size(), 0u);
+  EXPECT_TRUE(base.empty());
+  EXPECT_EQ(base.size(), 0u);
+  EXPECT_TRUE(static_cast<bool>(buf));
+  EXPECT_TRUE(static_cast<bool>(base));
+
+  buf.write("hello");
+  EXPECT_FALSE(buf.empty());
+  EXPECT_EQ(buf.size(), 5u);
+  EXPECT_FALSE(base.empty());
+  EXPECT_EQ(base.size(), 5u);
+  EXPECT_EQ(std::string_view(buf.data(), buf.size()), "hello");
+  EXPECT_EQ(std::string(buf.begin(), buf.end()), "hello");
+  EXPECT_EQ(std::string(buf.cbegin(), buf.cend()), "hello");
+
+  std::string_view sv = buf;
+  EXPECT_EQ(sv, "hello");
+
+  // Overflow sets bad() -> operator bool() becomes false
+  buf.write("0123456789abcdef");
+  EXPECT_FALSE(static_cast<bool>(buf));
+  EXPECT_FALSE(static_cast<bool>(base));
+
+  buf.clear();
+  EXPECT_TRUE(buf.empty());
+  EXPECT_EQ(buf.size(), 0u);
+  EXPECT_TRUE(static_cast<bool>(buf));
 }
 
 TEST(DocumentTest, SugarSyntax) {

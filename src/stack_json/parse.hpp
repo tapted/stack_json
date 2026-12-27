@@ -407,6 +407,9 @@
  * @note Zero heap allocation throughout — `sensors`, `obj_str`, `id`, and `val`
  *       all live on the call stack.
  */
+#include <iterator>
+#include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -487,14 +490,101 @@ class DynamicNodeBase : public ParseNodeBase {
   /**
    * @brief Shorthand helper that coerces and returns the value as @p T.
    *
+   * @details Non-mutating and idempotent: calling `as<T>()` repeatedly returns
+   * the same value without advancing array iteration state.
+   *
    * @tparam T Destination type (defaults to `std::string`).
-   * @return Extracted value, or default-constructed `T{}` if unset.
+   * @return Extracted value, or default-constructed `T{}` if unset or `null`.
    */
   template <typename T = std::string>
-  T as() {
+  T as() const {
     T val{};
-    *this >> val;
+    if (is_set_) coerce_value(raw_val_, is_null_, val);
     return val;
+  }
+
+  /**
+   * @brief Coerces and returns the value as `std::optional<T>`, or `std::nullopt` if unset/null.
+   *
+   * @details Non-mutating and idempotent: calling `try_as<T>()` repeatedly returns
+   * the same result without advancing array iteration state.
+   *
+   * @tparam T Destination type (defaults to `std::string`).
+   * @return `std::optional<T>` containing the coerced value, or `std::nullopt`.
+   */
+  template <typename T = std::string>
+  std::optional<T> try_as() const {
+    if (!is_set_ || is_null_) return std::nullopt;
+    T val{};
+    coerce_value(raw_val_, false, val);
+    return val;
+  }
+
+  /**
+   * @brief Input-range view yielding elements of a captured JSON array.
+   *
+   * @details Models `std::ranges::input_range` and `std::ranges::view` with zero
+   * heap allocation, advancing the node's array cursor one element at a time.
+   *
+   * @tparam T Element type to coerce each array entry into (default: `std::string_view`).
+   */
+  template <typename T = std::string_view>
+  class ElementRange : public std::ranges::view_interface<ElementRange<T>> {
+    DynamicNodeBase* node_ = nullptr;
+
+   public:
+    class Iterator {
+      DynamicNodeBase* node_ = nullptr;
+      T current_{};
+      bool at_end_ = true;
+
+      void advance() {
+        if (!node_) {
+          at_end_ = true;
+          return;
+        }
+        current_ = T{};
+        at_end_ = !(*node_ >> current_);
+      }
+
+     public:
+      using iterator_concept = std::input_iterator_tag;
+      using value_type = T;
+      using difference_type = std::ptrdiff_t;
+
+      Iterator() = default;
+      explicit Iterator(DynamicNodeBase* node) : node_(node) { advance(); }
+
+      const T& operator*() const noexcept { return current_; }
+
+      Iterator& operator++() {
+        advance();
+        return *this;
+      }
+
+      void operator++(int) { advance(); }
+
+      friend bool operator==(const Iterator& it, std::default_sentinel_t) noexcept {
+        return it.at_end_;
+      }
+    };
+
+    ElementRange() = default;
+    explicit ElementRange(DynamicNodeBase* node) noexcept : node_(node) {}
+
+    Iterator begin() { return Iterator(node_); }
+    std::default_sentinel_t end() const noexcept { return std::default_sentinel; }
+  };
+
+  /**
+   * @brief Returns a C++26 input range view over the elements of a captured JSON array.
+   *
+   * @tparam T Element type to coerce each array entry into (default: `std::string_view`).
+   * @return An `ElementRange<T>` usable in range-based `for` loops and `std::ranges` pipelines.
+   */
+  template <typename T = std::string_view>
+  ElementRange<T> elements() noexcept {
+    return ElementRange<T>(this);
   }
 
  private:

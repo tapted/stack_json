@@ -29,6 +29,9 @@ class ParseNodeBase {
   bool is_set() const { return is_set_; }
   bool is_null() const { return is_null_; }
 
+  /// @brief Returns `true` if the node was matched in the payload and its value was not `null`.
+  explicit operator bool() const noexcept { return is_set_ && !is_null_; }
+
   void reset() { is_set_ = is_null_ = false; }
 };
 

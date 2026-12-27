@@ -109,6 +109,9 @@ class PathBase {
     return PathBase(data_ + offset, count == std::dynamic_extent ? size_ - offset : count);
   }
 
+  /// @brief Returns the parent path (all segments except the last), or an empty path if empty.
+  constexpr PathBase parent() const noexcept { return size_ > 0 ? first(size_ - 1) : PathBase{}; }
+
   // --- Path matching & comparisons ---
 
   /**
@@ -123,6 +126,11 @@ class PathBase {
       if (data_[i] != parent.data_[i]) return false;
     }
     return true;
+  }
+
+  /// @brief Alias for `matches_parent()`: returns `true` if this path begins with @p prefix.
+  constexpr bool starts_with(const PathBase& prefix) const noexcept {
+    return matches_parent(prefix);
   }
 
   /// @brief Returns `true` if this path has the exact same depth and segments as @p other.

@@ -351,7 +351,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
     for (auto* n : nodes) {
       if (n->is_catch_all()) {
         if (!current_key.empty()) catch_all = n;
-      } else if (n->path().matches_exact(current_path)) {
+      } else if (n->path() == current_path) {
         needs_capture = true;
       }
     }
@@ -362,7 +362,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
     std::string_view block = json.substr(i, block_len);
     if (needs_capture) {
       for (auto* n : nodes) {
-        if (!n->is_catch_all() && n->path().matches_exact(current_path)) {
+        if (!n->is_catch_all() && n->path() == current_path) {
           n->assign(current_path, block, false, false);
         }
       }
@@ -381,7 +381,7 @@ void parse_json_nodes(std::string_view json, std::span<ParseNodeBase*> nodes,
       for (auto* n : nodes) {
         if (n->is_catch_all()) {
           if (!current_key.empty()) catch_all = n;
-        } else if (n->path().matches_exact(current_path)) {
+        } else if (n->path() == current_path) {
           n->assign(current_path, val, is_string, is_null);
           matched = true;
           break;

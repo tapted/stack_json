@@ -370,18 +370,16 @@ info.parse(
 
 #### 3. Array Iteration
 
-`DynamicNode` natively supports array iteration. By using a `while(node >> target)` loop, it acts as a lightweight tokenizer, extracting one element at a time from the array.
+`DynamicNode` natively supports array iteration — either with C++26 range-based `for` via `.elements<T>()` (compatible with `std::ranges` pipelines like `| std::views::take(2)`) or with a `while (node >> target)` loop:
 
 ```cpp
 auto tags = bind("tags");
 auto parser = json_parser(tags);
 parser.parse(R"({"tags": ["wifi", "ble", "touch"]})");
 
-std::string tag;
-while (tags >> tag) {
+for (const std::string& tag : tags.elements<std::string>()) {
     // Loops 3 times, yielding "wifi", "ble", and "touch"
 }
-
 ```
 
 #### 4. Object Array Iteration (Zero-Copy!)
@@ -465,9 +463,8 @@ auto parser = sjson::json_parser(
             printf("Key '%s' is explicitly null\n", key.c_str());
         } 
         else if (node.is_array()) {
-            std::string item;
             // Iterate directly through the array elements
-            while (node >> item) {
+            for (const std::string& item : node.elements<std::string>()) {
                 printf("Array '%s' contains: %s\n", key.c_str(), item.c_str());
             }
         } 
@@ -491,12 +488,13 @@ parser.parse(json);
 
 ```
 
-#### `DynamicNodeBase` Capabilities:
+#### `DynamicNodeBase` & `PathBase` Capabilities:
 
-* **Type Identification:** `is_null()`, `is_string()`, `is_array()`, `is_object()`, `is_boolean()`, `is_number()`.
+* **Type Identification:** `is_null()`, `is_string()`, `is_array()`, `is_object()`, `is_boolean()`, `is_number()`, plus `explicit operator bool()` (true when set and non-null).
 * **`.raw()`**: Returns a `std::string_view` of the exact, unparsed JSON block captured from the payload.
-* **`.as<T>()`**: Quickly extracts and coerces the value into a specific type (e.g., `auto s = node.as<std::string>();`).
-* **`operator>>`**: Use `while (node >> val)` to sequentially iterate over the elements of an array.
+* **`.as<T>()` / `.try_as<T>()`**: Extracts and coerces the value into `T` (or `std::optional<T>`).
+* **`.elements<T>()` / `operator>>`**: Range-based `for` (`for (int v : node.elements<int>())`) or `while (node >> val)` to sequentially iterate over array elements with zero heap allocation.
+* **`PathBase` as a C++26 collection:** Supports `front()`, `back()`, `size()`, `empty()`, `operator[]`, `begin()`/`end()`, `rbegin()`/`rend()`, `first()`, `last()`, `subspan()`, `parent()`, `starts_with()`, `==`, `<=>`, and `std::ranges` views.
 
 ---
 

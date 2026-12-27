@@ -120,6 +120,14 @@ class DynamicBuffer : public Buffer {
   std::size_t head_ = 0;
 
  public:
+  using value_type = char;
+  using size_type = std::size_t;
+  using difference_type = std::ptrdiff_t;
+  using const_pointer = const char*;
+  using const_reference = const char&;
+  using iterator = const char*;
+  using const_iterator = const char*;
+
   /**
    * @brief Constructs the buffer and pre-allocates @p ExpandSize bytes.
    */
@@ -138,6 +146,9 @@ class DynamicBuffer : public Buffer {
     clear_fail();
     head_ = 0;
   }
+
+  /// @brief Alias for `reset()`: clears the buffer and resets the failure flag.
+  void clear() { reset(); }
 
   /**
    * @brief Appends @p str to the buffer, growing the container if needed.
@@ -181,12 +192,32 @@ class DynamicBuffer : public Buffer {
   /// @brief Returns the number of bytes written so far.
   size_t length() const override { return head_; }
 
+  /// @brief Returns the number of bytes written so far (non-virtual alias for `length()`).
+  size_t size() const noexcept { return head_; }
+
+  /// @brief Returns `true` if no bytes have been written.
+  [[nodiscard]] bool empty() const noexcept { return head_ == 0; }
+
+  /// @brief Returns the current capacity of the backing container.
+  size_t capacity() const noexcept { return buffer_.capacity(); }
+
+  /// @brief Returns a pointer to the start of the written bytes.
+  const char* data() const noexcept { return buffer_.data(); }
+
+  const char* begin() const noexcept { return buffer_.data(); }
+  const char* end() const noexcept { return buffer_.data() + head_; }
+  const char* cbegin() const noexcept { return buffer_.data(); }
+  const char* cend() const noexcept { return buffer_.data() + head_; }
+
   /**
    * @brief Returns a read-only view over the written bytes.
    *
    * @return `std::string_view` spanning `[0, length())`.
    */
   std::string_view view() const { return {buffer_.data(), head_}; }
+
+  /// @brief Implicit conversion to `std::string_view` over the written bytes.
+  operator std::string_view() const noexcept { return view(); }
 
   /**
    * @brief Null-terminates the written content and returns a C-string pointer.

@@ -96,12 +96,16 @@ class StaticPath {
                              size_type count = std::dynamic_extent) const noexcept {
     return to_path().subspan(offset, count);
   }
+  constexpr PathBase parent() const noexcept { return to_path().parent(); }
 
   constexpr operator PathBase() const noexcept { return PathBase(elements_.data(), Depth); }
   constexpr PathBase to_path() const noexcept { return PathBase(elements_.data(), Depth); }
 
   constexpr bool matches_parent(const PathBase& parent) const noexcept {
     return to_path().matches_parent(parent);
+  }
+  constexpr bool starts_with(const PathBase& prefix) const noexcept {
+    return to_path().starts_with(prefix);
   }
   constexpr bool matches_exact(const PathBase& other) const noexcept {
     return to_path().matches_exact(other);

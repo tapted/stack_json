@@ -1,6 +1,7 @@
 #include "stack_json/dynamic_buffer.hpp"
 
 #include <gtest/gtest.h>
+#include <ranges>
 
 #include "stack_json/generate.hpp"
 
@@ -59,4 +60,33 @@ TEST(DynamicBufferTest, ResetViewHeadContainerAndExactBoundary) {
   EXPECT_GE(span2.size(), 8u);
   EXPECT_EQ(buf.write("ok"), 2u);
   EXPECT_EQ(buf.view(), "ok");
+}
+
+TEST(DynamicBufferTest, CollectionObserversAndStringViewConversion) {
+  static_assert(std::ranges::contiguous_range<DynamicBuffer<>>);
+  static_assert(std::ranges::sized_range<DynamicBuffer<>>);
+
+  DynamicBuffer<std::vector<char>, 16> buf;
+  EXPECT_TRUE(buf.empty());
+  EXPECT_EQ(buf.size(), 0u);
+  EXPECT_GE(buf.capacity(), 16u);
+  EXPECT_TRUE(static_cast<bool>(buf));
+
+  buf.write("stream");
+  EXPECT_FALSE(buf.empty());
+  EXPECT_EQ(buf.size(), 6u);
+  EXPECT_EQ(std::string_view(buf.data(), buf.size()), "stream");
+  EXPECT_EQ(std::string(buf.begin(), buf.end()), "stream");
+  EXPECT_EQ(std::string(buf.cbegin(), buf.cend()), "stream");
+
+  std::string_view sv = buf;
+  EXPECT_EQ(sv, "stream");
+
+  buf.fail();
+  EXPECT_FALSE(static_cast<bool>(buf));
+
+  buf.clear();
+  EXPECT_TRUE(buf.empty());
+  EXPECT_EQ(buf.size(), 0u);
+  EXPECT_TRUE(static_cast<bool>(buf));
 }

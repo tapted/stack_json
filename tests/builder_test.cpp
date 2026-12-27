@@ -96,3 +96,39 @@ TEST(BuilderTest, EmptyBuilderEmitsEmptyObject) {
   EXPECT_EQ(builder.emit(buffer), 2u);
   EXPECT_EQ(buffer.view(), "{}");
 }
+
+TEST(BuilderTest, CollectionObserversAndReset) {
+  StackBuilder<2> builder;
+  EXPECT_TRUE(builder.empty());
+  EXPECT_FALSE(builder.full());
+  EXPECT_EQ(builder.size(), 0u);
+  EXPECT_EQ(builder.capacity(), 2u);
+
+  auto d1 = stack_json(node("a", 1));
+  auto d2 = stack_json(node("b", 2));
+  builder.add(d1);
+  EXPECT_FALSE(builder.empty());
+  EXPECT_FALSE(builder.full());
+  EXPECT_EQ(builder.size(), 1u);
+
+  builder.add(d2);
+  EXPECT_TRUE(builder.full());
+  EXPECT_EQ(builder.size(), 2u);
+
+  StackBuffer<64> buf;
+  builder.emit(buf);
+  EXPECT_EQ(buf.view(), R"({"a":1,"b":2})");
+
+  builder.clear();
+  EXPECT_TRUE(builder.empty());
+  EXPECT_FALSE(builder.full());
+  EXPECT_EQ(builder.size(), 0u);
+
+  builder.add(d2);
+  buf.clear();
+  builder.emit(buf);
+  EXPECT_EQ(buf.view(), R"({"b":2})");
+
+  builder.reset();
+  EXPECT_TRUE(builder.empty());
+}

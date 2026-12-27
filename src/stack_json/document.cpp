@@ -9,21 +9,21 @@ namespace sjson {
 
 static void emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBase& current_path) {
   bool is_first_child = true;
-  std::size_t c_depth = current_path.depth();
+  std::size_t c_depth = current_path.size();
 
   for (auto* n : nodes) {
     if (n->is_emitted() || n->is_omitted()) continue;
     PathBase n_path = n->path();
-    if (c_depth > 0 && !n_path.matches_parent(current_path)) continue;
+    if (c_depth > 0 && !n_path.starts_with(current_path)) continue;
 
     if (!is_first_child) {
       buffer.write(",");
     }
 
-    std::size_t n_depth = n_path.depth();
+    std::size_t n_depth = n_path.size();
 
     // Write the key
-    buffer.write_escaped(n_path.get_element(c_depth));
+    buffer.write_escaped(n_path[c_depth]);
     buffer.write(":");
 
     if (n_depth == c_depth + 1) {
@@ -32,7 +32,7 @@ static void emit_level(Buffer& buffer, std::span<NodeBase*> nodes, const PathBas
     } else {
       // Intermediate object required
       buffer.write("{");
-      PathView next_path(n_path, c_depth + 1);
+      PathBase next_path = n_path.first(c_depth + 1);
 
       // Recurse: this inner call will process ALL nodes that share this new path
       emit_level(buffer, nodes, next_path);
@@ -52,7 +52,7 @@ size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
   // Fast-path: Check if all nodes are depth-1 leaves (the vast majority of objects)
   bool has_nested = false;
   for (auto* n : nodes) {
-    if (n->path().depth() > 1) {
+    if (n->path().size() > 1) {
       has_nested = true;
       break;
     }
@@ -67,7 +67,7 @@ size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
         buffer.write(",");
       }
       PathBase p = n->path();
-      buffer.write_escaped(p.get_element(0));
+      buffer.write_escaped(p.front());
       buffer.write(":");
       n->emit_value(buffer);
       is_first = false;
@@ -79,7 +79,7 @@ size_t emit_json_nodes(Buffer& buffer, std::span<NodeBase*> nodes) {
   // Recursive hierarchical traversal for nested schemas
   for (auto* n : nodes) n->reset();
   buffer.write("{");
-  PathView root_path(nodes[0]->path(), 0);  // Depth 0 represents the root
+  PathBase root_path = nodes[0]->path().first(0);  // Depth 0 represents the root
   emit_level(buffer, nodes, root_path);
   buffer.write("}");
 

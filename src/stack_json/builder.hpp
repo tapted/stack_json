@@ -56,6 +56,24 @@ class Builder {
     // subspan(0, count_) creates a view of only the valid, populated pointers
     return emit_json_nodes(buffer, storage_.subspan(0, count_));
   }
+
+  /// @brief Returns the number of node pointers currently collected.
+  std::size_t size() const noexcept { return count_; }
+
+  /// @brief Returns `true` if no nodes have been added.
+  [[nodiscard]] bool empty() const noexcept { return count_ == 0; }
+
+  /// @brief Returns the maximum number of node pointers this builder can hold.
+  std::size_t capacity() const noexcept { return storage_.size(); }
+
+  /// @brief Returns `true` if the builder has reached its capacity.
+  [[nodiscard]] bool full() const noexcept { return count_ >= storage_.size(); }
+
+  /// @brief Clears all collected node pointers so the builder can be reused.
+  void clear() noexcept { count_ = 0; }
+
+  /// @brief Alias for `clear()`.
+  void reset() noexcept { count_ = 0; }
 };
 
 /**

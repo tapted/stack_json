@@ -1,9 +1,11 @@
 #include <climits>
 #include <cstdint>
 #include <gtest/gtest.h>
+#include <ranges>
 #include <string>
 #include <vector>
 
+#include "stack_json/generate.hpp"
 #include "stack_json/parse.hpp"
 
 using namespace sjson;
@@ -548,7 +550,11 @@ TEST(ParserTest, DynamicNodeTypePredicatesAsAndEdgeCases) {
   EXPECT_TRUE(n_num.is_number());
   EXPECT_FALSE(n_num.is_string());
   EXPECT_EQ(n_num.as<int>(), 42);
-  // Second >> on scalar DynamicNode returns false
+  EXPECT_EQ(n_num.as<int>(), 42);  // Idempotent
+  // First >> extracts scalar; second >> returns false
+  int first_val = 0;
+  EXPECT_TRUE(n_num >> first_val);
+  EXPECT_EQ(first_val, 42);
   int again = 99;
   EXPECT_FALSE(n_num >> again);
   EXPECT_EQ(again, 99);
@@ -694,7 +700,7 @@ TEST(ParserTest, CommentsWhitespaceDepthOverflowAndMalformedEdgeCases) {
     std::vector<std::string> keys;
     std::vector<std::string> raws;
     auto pu = json_parser(bind_unknown([&](const PathBase& path, DynamicNodeBase& node) {
-      keys.push_back(std::string(path.get_element(path.depth() - 1)));
+      keys.push_back(std::string(path.back()));
       raws.push_back(std::string(node.raw()));
     }));
     pu.parse(R"({"obj":{"inner":1},"arr":["ok","unterminated\})");
@@ -864,4 +870,101 @@ TEST(ParserTest, UnicodeSurrogatePairDecoding) {
   std::span<char> tiny_span(tiny);
   json_parser(bind("emoji", tiny_span)).parse(R"({"emoji":"\uD83D\uDE00"})");
   EXPECT_EQ(tiny_span.size(), 0u);
+}
+
+TEST(ParserTest, DynamicNodeElementsRangeAndTryAsAndBool) {
+  static_assert(std::ranges::input_range<DynamicNodeBase::ElementRange<int>>);
+  static_assert(std::ranges::view<DynamicNodeBase::ElementRange<int>>);
+  static_assert(std::input_iterator<DynamicNodeBase::ElementRange<int>::Iterator>);
+
+  // Default-constructed empty range / iterator
+  DynamicNodeBase::ElementRange<int> empty_range;
+  EXPECT_TRUE(empty_range.begin() == empty_range.end());
+  DynamicNodeBase::ElementRange<int>::Iterator default_it;
+  EXPECT_TRUE(default_it == std::default_sentinel);
+
+  // Build JSON into StackBuffer and pass directly to parser.parse(buf)
+  StackBuffer<256> buf;
+  auto doc = stack_json(node("nums", stack_array(10, 20, 30, 40)),
+                        node("empty_arr", stack_array()),
+                        node("tags", stack_array("wifi", "ble")),
+                        node("count", 42),
+                        node("label", "ok"),
+                        node("bound", 99),
+                        node("nothing", nullptr));
+  doc.emit(buf);
+  ASSERT_TRUE(static_cast<bool>(buf));
+
+  auto nums = bind("nums");
+  auto empty_arr = bind("empty_arr");
+  auto tags = bind("tags");
+  auto count = bind("count");
+  auto label = bind("label");
+  auto nothing = bind("nothing");
+  auto missing = bind("missing");
+  int bound_val = 0;
+  auto bound_node = bind("bound", bound_val);
+  int bound_missing_val = 0;
+  auto bound_missing = bind("absent", bound_missing_val);
+
+  auto parser = json_parser(nums, empty_arr, tags, count, label, nothing, missing, bound_node,
+                            bound_missing);
+  parser.parse(buf);  // Implicit conversion from StackBuffer to std::string_view
+
+  // explicit operator bool(): true iff set && !null
+  EXPECT_TRUE(static_cast<bool>(count));
+  EXPECT_TRUE(static_cast<bool>(bound_node));
+  EXPECT_EQ(bound_val, 99);
+  EXPECT_FALSE(static_cast<bool>(nothing));
+  EXPECT_FALSE(static_cast<bool>(missing));
+  EXPECT_FALSE(static_cast<bool>(bound_missing));
+
+  // as<T>() and try_as<T>() are const and idempotent
+  const DynamicNodeBase& const_count = count;
+  EXPECT_EQ(const_count.as<int>(), 42);
+  EXPECT_EQ(const_count.as<std::string>(), "42");
+  EXPECT_EQ(const_count.try_as<int>(), 42);
+  EXPECT_EQ(const_count.try_as<std::string>(), "42");
+  EXPECT_EQ(label.try_as(), "ok");
+  EXPECT_FALSE(nothing.try_as<int>().has_value());
+  EXPECT_FALSE(missing.try_as<int>().has_value());
+
+  // Range-based for over typed elements<int>()
+  std::vector<int> collected;
+  for (int v : nums.elements<int>()) {
+    collected.push_back(v);
+  }
+  EXPECT_EQ(collected, (std::vector<int>{10, 20, 30, 40}));
+
+  // Default elements() yields std::string_view + post-increment check
+  auto tag_range = tags.elements();
+  auto it = tag_range.begin();
+  ASSERT_FALSE(it == tag_range.end());
+  EXPECT_EQ(*it, "wifi");
+  it++;
+  ASSERT_FALSE(it == tag_range.end());
+  EXPECT_EQ(*it, "ble");
+  ++it;
+  EXPECT_TRUE(it == tag_range.end());
+
+  // C++26 ranges pipeline (std::views::take)
+  auto nums2 = bind("nums");
+  json_parser(nums2).parse(buf);
+  std::vector<int> first_two;
+  for (int v : nums2.elements<int>() | std::views::take(2)) {
+    first_two.push_back(v);
+  }
+  EXPECT_EQ(first_two, (std::vector<int>{10, 20}));
+
+  // Empty array and unset node yield 0 elements
+  int empty_count = 0;
+  for (int v : empty_arr.elements<int>()) {
+    (void)v;
+    ++empty_count;
+  }
+  for (int v : missing.elements<int>()) {
+    (void)v;
+    ++empty_count;
+  }
+  EXPECT_EQ(empty_count, 0);
 }
