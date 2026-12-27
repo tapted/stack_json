@@ -208,7 +208,7 @@ Because StackJson does not build a DOM tree, you cannot natively ask a document 
 auto parser = json_parser(
     // The Catch-All Callback
     [&](const PathBase& path, DynamicNodeBase& node) {
-        std::string_view key = path.get_element(path.depth() - 1);
+        std::string_view key = path.back();
 
         if (node.is_array()) {
             int item;

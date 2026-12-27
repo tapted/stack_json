@@ -36,6 +36,19 @@ class StaticPath {
  public:
   static constexpr std::size_t static_depth = Depth;
 
+  using value_type = std::string_view;
+  using element_type = const std::string_view;
+  using size_type = std::size_t;
+  using difference_type = std::ptrdiff_t;
+  using pointer = const std::string_view*;
+  using const_pointer = const std::string_view*;
+  using reference = const std::string_view&;
+  using const_reference = const std::string_view&;
+  using iterator = const std::string_view*;
+  using const_iterator = const std::string_view*;
+  using reverse_iterator = std::reverse_iterator<const_iterator>;
+  using const_reverse_iterator = std::reverse_iterator<const_iterator>;
+
   constexpr StaticPath() = default;
 
   // The variadic constructor with a constraint to prevent hijacking the copy constructor.
@@ -52,14 +65,47 @@ class StaticPath {
                   "StackJson: Cannot bind a path to a temporary std::string! It will dangle.");
   }
 
-  constexpr std::size_t depth() const { return Depth; }
-  constexpr std::string_view get_element(std::size_t index) const { return elements_[index]; }
-  constexpr const std::string_view* data() const { return elements_.data(); }
+  constexpr size_type size() const noexcept { return Depth; }
+  constexpr std::size_t depth() const noexcept { return Depth; }
+  [[nodiscard]] constexpr bool empty() const noexcept { return Depth == 0; }
 
-  constexpr operator PathBase() const { return PathBase(elements_.data(), Depth); }
-  constexpr PathBase to_path() const { return PathBase(elements_.data(), Depth); }
+  constexpr const_reference operator[](size_type index) const noexcept { return elements_[index]; }
+  constexpr const_reference front() const noexcept { return elements_.front(); }
+  constexpr const_reference back() const noexcept { return elements_.back(); }
+  constexpr const_pointer data() const noexcept { return elements_.data(); }
+  constexpr std::string_view get_element(std::size_t index) const noexcept {
+    return elements_[index];
+  }
 
-  bool matches_parent(const PathBase& parent) const { return to_path().matches_parent(parent); }
+  constexpr const_iterator begin() const noexcept { return elements_.data(); }
+  constexpr const_iterator end() const noexcept { return elements_.data() + Depth; }
+  constexpr const_iterator cbegin() const noexcept { return elements_.data(); }
+  constexpr const_iterator cend() const noexcept { return elements_.data() + Depth; }
+  constexpr const_reverse_iterator rbegin() const noexcept { return const_reverse_iterator(end()); }
+  constexpr const_reverse_iterator rend() const noexcept { return const_reverse_iterator(begin()); }
+  constexpr const_reverse_iterator crbegin() const noexcept {
+    return const_reverse_iterator(end());
+  }
+  constexpr const_reverse_iterator crend() const noexcept {
+    return const_reverse_iterator(begin());
+  }
+
+  constexpr PathBase first(size_type count) const noexcept { return to_path().first(count); }
+  constexpr PathBase last(size_type count) const noexcept { return to_path().last(count); }
+  constexpr PathBase subspan(size_type offset,
+                             size_type count = std::dynamic_extent) const noexcept {
+    return to_path().subspan(offset, count);
+  }
+
+  constexpr operator PathBase() const noexcept { return PathBase(elements_.data(), Depth); }
+  constexpr PathBase to_path() const noexcept { return PathBase(elements_.data(), Depth); }
+
+  constexpr bool matches_parent(const PathBase& parent) const noexcept {
+    return to_path().matches_parent(parent);
+  }
+  constexpr bool matches_exact(const PathBase& other) const noexcept {
+    return to_path().matches_exact(other);
+  }
 
   // Forward arguments when extending the path
   template <typename... Args>
@@ -68,10 +114,28 @@ class StaticPath {
   }
 };
 
+template <std::size_t N, std::size_t M>
+constexpr bool operator==(const StaticPath<N>& lhs, const StaticPath<M>& rhs) noexcept {
+  return lhs.to_path() == rhs.to_path();
+}
+
+template <std::size_t N, std::size_t M>
+constexpr std::strong_ordering operator<=>(const StaticPath<N>& lhs,
+                                           const StaticPath<M>& rhs) noexcept {
+  return lhs.to_path() <=> rhs.to_path();
+}
+
 // A lightweight view used during recursive traversal to represent the "open" parent
 class PathView : public PathBase {
  public:
-  constexpr PathView(const PathBase& orig, std::size_t limit) : PathBase(orig.data(), limit) {}
+  constexpr PathView(const PathBase& orig, std::size_t limit) noexcept
+      : PathBase(orig.data(), limit) {}
 };
 
 }  // namespace sjson
+
+template <>
+inline constexpr bool std::ranges::enable_borrowed_range<sjson::PathView> = true;
+
+template <>
+inline constexpr bool std::ranges::enable_view<sjson::PathView> = true;

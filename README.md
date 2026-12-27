@@ -459,7 +459,7 @@ auto parser = sjson::json_parser(
     // 1. The Catch-All Callback
     [&](const sjson::PathBase& path, sjson::DynamicNodeBase& node) {
         // Get the leaf key name
-        std::string key = std::string(path.get_element(path.depth() - 1));
+        std::string key(path.back());
 
         if (node.is_null()) {
             printf("Key '%s' is explicitly null\n", key.c_str());

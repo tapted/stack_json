@@ -418,7 +418,7 @@ TEST(ParserTest, UnknownKeyIterationCallback) {
   auto parser = json_parser(
       [&](const sjson::PathBase& path, sjson::DynamicNodeBase& node) {
         // Grab the leaf key name
-        discovered_keys.push_back(std::string(path.get_element(path.depth() - 1)));
+        discovered_keys.push_back(std::string(path.back()));
         discovered_vals.push_back(std::string(node.raw()));
         if (node.is_array()) {
           int v;

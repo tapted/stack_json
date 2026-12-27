@@ -223,7 +223,7 @@
  *
  * auto parser = sjson::json_parser(
  *     sjson::bind_unknown([](const sjson::PathBase& path, sjson::DynamicNodeBase& node) {
- *         std::string_view key = path.get_element(path.depth() - 1);
+ *         std::string_view key = path.back();
  *         if (node.is_array()) {
  *             int v;
  *             while (node >> v) {  consume array elements  }
@@ -280,7 +280,7 @@
  * auto parser = sjson::json_parser(
  *     // 1. The catch-all lambda (must come first):
  *     [&](const sjson::PathBase& path, sjson::DynamicNodeBase& node) {
- *         std::string_view key = path.get_element(path.depth() - 1);
+ *         std::string_view key = path.back();
  *         if      (node.is_string())  {  ...  }
  *         else if (node.is_number())  {  ...  }
  *         else if (node.is_object())  {  ...  }

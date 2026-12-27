@@ -1,7 +1,9 @@
+#include <algorithm>
 #include <climits>
 #include <cstdint>
 #include <ctime>
 #include <gtest/gtest.h>
+#include <ranges>
 #include <string>
 #include <vector>
 
@@ -135,6 +137,210 @@ TEST(PathTest, PathComposition) {
   auto deep_path = device("prop", "sensors", "temperature");
   EXPECT_EQ(deep_path.depth(), 4);
   EXPECT_EQ(deep_path.get_element(3), "temperature");
+}
+
+TEST(PathTest, StandardCollectionConceptsAndConstexpr) {
+  // PathBase models a contiguous, sized, common, random-access, borrowed view
+  static_assert(std::ranges::contiguous_range<PathBase>);
+  static_assert(std::ranges::sized_range<PathBase>);
+  static_assert(std::ranges::common_range<PathBase>);
+  static_assert(std::ranges::random_access_range<PathBase>);
+  static_assert(std::ranges::borrowed_range<PathBase>);
+  static_assert(std::ranges::view<PathBase>);
+  static_assert(std::is_trivially_copyable_v<PathBase>);
+
+  // PathView preserves borrowed view concepts
+  static_assert(std::ranges::contiguous_range<PathView>);
+  static_assert(std::ranges::borrowed_range<PathView>);
+  static_assert(std::ranges::view<PathView>);
+
+  // StaticPath models a contiguous, sized, common, random-access owning container
+  static_assert(std::ranges::contiguous_range<StaticPath<3>>);
+  static_assert(std::ranges::sized_range<StaticPath<3>>);
+  static_assert(std::ranges::common_range<StaticPath<3>>);
+  static_assert(std::ranges::random_access_range<StaticPath<3>>);
+  static_assert(!std::ranges::borrowed_range<StaticPath<3>>);
+  static_assert(!std::ranges::view<StaticPath<3>>);
+  static_assert(std::is_trivially_copyable_v<StaticPath<3>>);
+
+  // Full constexpr evaluation
+  static constexpr StaticPath<3> sp("device", "power", "battery");
+  constexpr PathBase pb = sp;
+  static_assert(pb.size() == 3);
+  static_assert(pb.depth() == 3);
+  static_assert(!pb.empty());
+  static_assert(pb.front() == "device");
+  static_assert(pb.back() == "battery");
+  static_assert(pb[1] == "power");
+  static_assert(pb.get_element(1) == "power");
+  static_assert(pb.first(2).size() == 2);
+  static_assert(pb.first(2).back() == "power");
+  static_assert(pb.last(2).front() == "power");
+  static_assert(pb.subspan(1, 1).front() == "power");
+  static_assert(pb.subspan(1).size() == 2);
+  static_assert(pb.matches_parent(pb.first(2)));
+  static_assert(pb.matches_exact(sp));
+  static_assert(pb == sp);
+  static_assert(sp == pb);
+  static_assert(pb.first(2) < pb);
+  static_assert((pb <=> sp) == std::strong_ordering::equal);
+
+  constexpr PathBase empty_pb;
+  static_assert(empty_pb.empty());
+  static_assert(empty_pb.size() == 0);
+  static_assert(empty_pb.begin() == empty_pb.end());
+
+  SUCCEED();
+}
+
+TEST(PathTest, PathBaseCollectionOperations) {
+  // Empty PathBase
+  PathBase empty_path;
+  EXPECT_TRUE(empty_path.empty());
+  EXPECT_EQ(empty_path.size(), 0u);
+  EXPECT_EQ(empty_path.depth(), 0u);
+  EXPECT_EQ(empty_path.data(), nullptr);
+  EXPECT_EQ(empty_path.begin(), empty_path.end());
+  EXPECT_EQ(empty_path.cbegin(), empty_path.cend());
+  EXPECT_EQ(empty_path.rbegin(), empty_path.rend());
+  EXPECT_EQ(empty_path.crbegin(), empty_path.crend());
+  EXPECT_TRUE(empty_path.first(0).empty());
+  EXPECT_TRUE(empty_path.last(0).empty());
+  EXPECT_TRUE(empty_path.subspan(0).empty());
+  EXPECT_TRUE(empty_path.subspan(0, 0).empty());
+
+  // Construction from std::span and implicit conversion to std::span
+  constexpr std::array<std::string_view, 4> segs = {"a", "b", "c", "d"};
+  PathBase p(std::span<const std::string_view>{segs});
+  EXPECT_FALSE(p.empty());
+  EXPECT_EQ(p.size(), 4u);
+  EXPECT_EQ(p.depth(), 4u);
+  EXPECT_EQ(p.data(), segs.data());
+  EXPECT_EQ(p.front(), "a");
+  EXPECT_EQ(p.back(), "d");
+  EXPECT_EQ(p[0], "a");
+  EXPECT_EQ(p[2], "c");
+  EXPECT_EQ(p.get_element(3), "d");
+
+  std::span<const std::string_view> as_span(p);
+  EXPECT_EQ(as_span.size(), 4u);
+  EXPECT_EQ(as_span.back(), "d");
+
+  // Forward iteration (range-for, begin/end, cbegin/cend)
+  std::vector<std::string_view> forward;
+  for (std::string_view seg : p) {
+    forward.push_back(seg);
+  }
+  EXPECT_EQ(forward, (std::vector<std::string_view>{"a", "b", "c", "d"}));
+  EXPECT_TRUE(std::equal(p.cbegin(), p.cend(), segs.begin(), segs.end()));
+
+  // Reverse iteration (rbegin/rend, crbegin/crend)
+  std::vector<std::string_view> reversed(p.rbegin(), p.rend());
+  EXPECT_EQ(reversed, (std::vector<std::string_view>{"d", "c", "b", "a"}));
+  std::vector<std::string_view> creversed(p.crbegin(), p.crend());
+  EXPECT_EQ(creversed, reversed);
+
+  // Ranges algorithms and view adaptors
+  EXPECT_TRUE(std::ranges::equal(p, segs));
+  auto dropped = p | std::views::drop(1) | std::views::take(2);
+  std::vector<std::string_view> mid(dropped.begin(), dropped.end());
+  EXPECT_EQ(mid, (std::vector<std::string_view>{"b", "c"}));
+
+  auto rev_view = p | std::views::reverse;
+  std::vector<std::string_view> rev_vec(rev_view.begin(), rev_view.end());
+  EXPECT_EQ(rev_vec, reversed);
+
+  // Subviews: first, last, subspan
+  EXPECT_EQ(p.first(2), path("a", "b"));
+  EXPECT_EQ(p.last(2), path("c", "d"));
+  EXPECT_EQ(p.subspan(1, 2), path("b", "c"));
+  EXPECT_EQ(p.subspan(2), path("c", "d"));
+  EXPECT_TRUE(p.subspan(4).empty());
+
+  // PathView inherits collection operations
+  PathView pv(p, 2);
+  EXPECT_EQ(pv.size(), 2u);
+  EXPECT_EQ(pv.front(), "a");
+  EXPECT_EQ(pv.back(), "b");
+  EXPECT_EQ(pv, p.first(2));
+}
+
+TEST(PathTest, ComparisonsAndMatching) {
+  auto p_ab = path("a", "b");
+  auto p_ab2 = path("a", "b");
+  auto p_ac = path("a", "c");
+  auto p_abc = path("a", "b", "c");
+  auto p_b = path("b");
+
+  PathBase pb_ab = p_ab;
+  PathBase pb_ac = p_ac;
+  PathBase pb_abc = p_abc;
+  PathBase pb_b = p_b;
+  PathBase pb_empty;
+
+  // Equality across PathBase and StaticPath combinations
+  EXPECT_EQ(pb_ab, pb_ab);
+  EXPECT_EQ(pb_ab, p_ab2);
+  EXPECT_EQ(p_ab, pb_ab);
+  EXPECT_EQ(p_ab, p_ab2);
+  EXPECT_NE(pb_ab, pb_ac);
+  EXPECT_NE(pb_ab, pb_abc);
+  EXPECT_NE(p_ab, p_abc);
+  EXPECT_NE(p_ab, p_ac);
+
+  // Three-way ordering: segment comparison and prefix length tie-breaking
+  EXPECT_LT(pb_empty, pb_ab);
+  EXPECT_LT(pb_ab, pb_abc);
+  EXPECT_GT(pb_abc, pb_ab);
+  EXPECT_LT(pb_ab, pb_ac);
+  EXPECT_LT(pb_abc, pb_ac);
+  EXPECT_LT(pb_ac, pb_b);
+  EXPECT_LE(pb_ab, pb_ab);
+  EXPECT_GE(pb_ab, pb_ab);
+  EXPECT_EQ(pb_ab <=> p_ab2, std::strong_ordering::equal);
+  EXPECT_EQ(p_ab <=> p_ac, std::strong_ordering::less);
+  EXPECT_EQ(p_abc <=> p_ab, std::strong_ordering::greater);
+
+  // matches_parent / matches_exact
+  EXPECT_TRUE(pb_abc.matches_parent(pb_empty));
+  EXPECT_TRUE(pb_abc.matches_parent(pb_ab));
+  EXPECT_TRUE(pb_abc.matches_parent(pb_abc));
+  EXPECT_FALSE(pb_ab.matches_parent(pb_abc));
+  EXPECT_FALSE(pb_abc.matches_parent(pb_ac));
+  EXPECT_TRUE(p_abc.matches_parent(pb_ab));
+  EXPECT_TRUE(p_ab.matches_exact(pb_ab));
+  EXPECT_FALSE(p_ab.matches_exact(pb_abc));
+}
+
+TEST(PathTest, StaticPathCollectionOperations) {
+  auto sp = path("device", "sensors", "temp");
+  EXPECT_FALSE(sp.empty());
+  EXPECT_EQ(sp.size(), 3u);
+  EXPECT_EQ(sp.depth(), 3u);
+  EXPECT_EQ(sp.front(), "device");
+  EXPECT_EQ(sp.back(), "temp");
+  EXPECT_EQ(sp[1], "sensors");
+  EXPECT_EQ(sp.data()[0], "device");
+
+  std::vector<std::string_view> fwd(sp.begin(), sp.end());
+  EXPECT_EQ(fwd, (std::vector<std::string_view>{"device", "sensors", "temp"}));
+  std::vector<std::string_view> cfwd(sp.cbegin(), sp.cend());
+  EXPECT_EQ(cfwd, fwd);
+
+  std::vector<std::string_view> rev(sp.rbegin(), sp.rend());
+  EXPECT_EQ(rev, (std::vector<std::string_view>{"temp", "sensors", "device"}));
+  std::vector<std::string_view> crev(sp.crbegin(), sp.crend());
+  EXPECT_EQ(crev, rev);
+
+  EXPECT_EQ(sp.first(2), path("device", "sensors"));
+  EXPECT_EQ(sp.last(1), path("temp"));
+  EXPECT_EQ(sp.subspan(1, 1), path("sensors"));
+  EXPECT_EQ(sp.subspan(1), path("sensors", "temp"));
+
+  StaticPath<0> empty_sp;
+  EXPECT_TRUE(empty_sp.empty());
+  EXPECT_EQ(empty_sp.size(), 0u);
+  EXPECT_EQ(empty_sp.begin(), empty_sp.end());
 }
 
 TEST(DocumentTest, SugarSyntax) {
