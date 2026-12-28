@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <ctime>
 #include <gtest/gtest.h>
+#include <list>
 #include <ranges>
 #include <string>
 #include <vector>
@@ -1144,4 +1145,83 @@ TEST(DocumentTest, RawJsonAndBufferCallback) {
   StackBuffer<64> esc_buf;
   EXPECT_EQ(esc_buf.write_escaped("a\"b\nc"), 9u);
   EXPECT_EQ(esc_buf.view(), R"("a\"b\nc")");
+}
+
+TEST(DocumentTest, DirectRangeSerialization) {
+  std::vector<int> vec = {42, 54};
+  const std::vector<int> cvec = {1, 2, 3};
+  std::vector<int> empty_vec;
+  std::array<int, 2> arr = {7, 8};
+  int c_arr[] = {9, 10};
+  const int const_c_arr[] = {11, 12};
+  std::list<int> lst = {13, 14};
+  std::vector<bool> flags = {true, false, true};
+  std::vector<std::string> strs = {"hi", "a\"b"};
+  const char* ptrs[] = {"x", nullptr, "y"};
+  char cstr[16] = "hello";
+  const char const_cstr[] = "world";
+  StackBuffer<16> str_buf;
+  str_buf.write("buf_str");
+  auto seg_path = path("dev", "pwr");
+
+  auto doc = stack_json(
+      node("vec", vec),                                      // lvalue vector (zero-copy)
+      node("cvec", cvec),                                    // const vector
+      node("rvec", std::vector<int>{5, 6}),                  // rvalue vector (moved)
+      node("empty", empty_vec),                              // empty vector
+      node("arr", arr),                                      // std::array
+      node("span", std::span<const int>(cvec)),              // std::span
+      node("c_arr", c_arr),                                  // C-array -> std::span<int>
+      node("cc_arr", const_c_arr),                           // const C-array -> std::span<const int>
+      node("list", lst),                                     // non-contiguous range
+      node("flags", flags),                                  // std::vector<bool> proxy refs
+      node("strs", strs),                                    // escaped strings
+      node("ptrs", ptrs),                                    // C-array of const char* with nullptr
+      node("cstr", cstr),                                    // char[] must stay a JSON string
+      node("ccstr", const_cstr),                             // const char[] must stay a JSON string
+      node("sbuf", str_buf),                                 // StackBuffer converts to string_view
+      node("path", seg_path));                               // StaticPath is a range of string_view
+
+  StackBuffer<512> buf;
+  doc.emit(buf);
+  ASSERT_FALSE(buf.bad());
+  EXPECT_EQ(buf.view(),
+            R"({"vec":[42,54],"cvec":[1,2,3],"rvec":[5,6],"empty":[],"arr":[7,8],)"
+            R"("span":[1,2,3],"c_arr":[9,10],"cc_arr":[11,12],"list":[13,14],)"
+            R"("flags":[true,false,true],"strs":["hi","a\"b"],"ptrs":["x",null,"y"],)"
+            R"("cstr":"hello","ccstr":"world","sbuf":"buf_str","path":["dev","pwr"]})");
+
+  // Live update: mutating vec and c_arr after building doc is reflected on next emit
+  vec.push_back(99);
+  c_arr[0] = 77;
+  buf.clear();
+  doc.emit(buf);
+  ASSERT_FALSE(buf.bad());
+  EXPECT_NE(buf.view().find(R"("vec":[42,54,99])"), std::string_view::npos);
+  EXPECT_NE(buf.view().find(R"("c_arr":[77,10])"), std::string_view::npos);
+
+  // Nested 2D ranges, C++26 views (filter + transform), stack_array & ArrayEmitter interop
+  std::vector<std::vector<int>> mat = {{1, 2}, {3, 4}};
+  int cmat[2][2] = {{5, 6}, {7, 8}};
+  std::array<float, 3> temps = {18.5f, 22.125f, 25.0f};
+  auto doc2 = stack_json(
+      node("mat", mat),
+      node("cmat", cmat),
+      node("hot", temps | std::views::filter([](float t) { return t > 20.0f; }) |
+                      std::views::transform([](const float& t) { return fixed(t, 2); })),
+      node("nested_arr", stack_array(arr, c_arr)),
+      node("streamed", [&](ArrayEmitter& out) { out.emit(arr); }));
+
+  buf.clear();
+  doc2.emit(buf);
+  ASSERT_FALSE(buf.bad());
+  EXPECT_EQ(buf.view(),
+            R"({"mat":[[1,2],[3,4]],"cmat":[[5,6],[7,8]],"hot":[22.12,25.00],)"
+            R"("nested_arr":[[7,8],[77,10]],"streamed":[[7,8]]})");
+
+  // Infinite range into a small fixed buffer terminates immediately on buffer overflow
+  StackBuffer<16> tiny;
+  auto inf_doc = stack_json(node("n", std::views::iota(0)));
+  EXPECT_EQ(inf_doc.emit(tiny), 0u);
+  EXPECT_TRUE(tiny.bad());
 }

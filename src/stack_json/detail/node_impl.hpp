@@ -1,5 +1,8 @@
 #pragma once
 
+#include <span>
+#include <type_traits>
+
 #include "stack_json/buffer.hpp"
 #include "stack_json/detail/value_impl.hpp"
 #include "stack_json/path.hpp"
@@ -54,7 +57,24 @@ class ValueNode : public ValueNodeBaseT<ValueT> {
 };
 
 template <typename T>
-using node_value_t =
-    std::conditional_t<std::is_array_v<std::remove_reference_t<T>>, std::decay_t<T>, T>;
+struct node_value {
+  using NoRef = std::remove_reference_t<T>;
+  static constexpr bool is_char_array =
+      std::is_array_v<NoRef> &&
+      std::is_same_v<std::remove_cv_t<std::remove_extent_t<NoRef>>, char>;
+  static constexpr bool is_lvalue_non_char_array =
+      std::is_lvalue_reference_v<T> && std::is_array_v<NoRef> && !is_char_array;
+
+  static_assert(!(std::is_array_v<NoRef> && !is_char_array && !std::is_lvalue_reference_v<T>),
+                "StackJson: Cannot bind a node to a temporary C-array! Use stack_array() or a "
+                "named local array.");
+
+  using type = std::conditional_t<
+      is_char_array, std::decay_t<T>,
+      std::conditional_t<is_lvalue_non_char_array, std::span<std::remove_extent_t<NoRef>>, T>>;
+};
+
+template <typename T>
+using node_value_t = typename node_value<T>::type;
 
 }  // namespace sjson

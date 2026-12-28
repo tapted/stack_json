@@ -441,7 +441,8 @@ namespace sjson {
  * @brief Creates a JSON key-value node at the given compile-time path.
  *
  * @details Values may be numbers, booleans, `nullptr`, strings (`const char*`,
- * `std::string_view`, lvalue `std::string`), `Printer` lambdas, `ArrayEmitter`
+ * `std::string_view`, lvalue `std::string`), C++ ranges (`std::vector`, `std::array`,
+ * `std::span`, `std::list`, `std::views::*`, C-arrays), `Printer` lambdas, `ArrayEmitter`
  * lambdas, `stack_json()` documents, or `stack_array()`/`span_array()`/`stream_array()`
  * arrays. Captured by reference via perfect forwarding.
  *

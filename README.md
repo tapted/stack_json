@@ -105,21 +105,23 @@ auto btn_doc = stack_json(
 
 ```
 
-### Arrays and Spans
+### Arrays, Spans, and C++ Ranges
 
-StackJson handles arrays of primitive types, nested objects, or even runtime spans.
+StackJson handles compile-time heterogeneous arrays (`stack_array`) as well as any C++ range directly (`std::vector`, `std::array`, `std::span`, C-arrays, `std::list`, and `std::views::*` pipelines) without allocating:
 
 ```cpp
 // Compile-time arrays
 auto capabilities = stack_array("wifi", "ble", "touch");
 
-// Runtime arrays (wraps a std::span without allocating!)
+// Runtime arrays & ranges (zero-copy!)
 int raw_temps[] = {18, 20, 22, 24};
-std::span<int> temps(raw_temps);
+std::vector<int> active_ids = {101, 102};
 
 auto doc = stack_json(
     node("features", capabilities),
-    node("supported_temps", span_array(temps))
+    node("supported_temps", raw_temps),
+    node("active_ids", active_ids)
+    // span_array(temps) is also supported for explicit spans
 );
 
 ```

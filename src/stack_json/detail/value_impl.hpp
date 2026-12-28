@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -92,7 +93,8 @@ inline void write_json_value(Buffer& buffer, float value) {
   write_json_value(buffer, static_cast<double>(value));
 }
 
-// Fallback template for lambdas (printers, array emitters) and nested documents
+// Fallback template for lambdas (printers, array emitters, raw buffers), ranges, and nested
+// documents
 template <typename T>
   requires(!std::is_fundamental_v<std::decay_t<T>> && !std::is_convertible_v<T, std::string_view> &&
            !std::is_same_v<std::decay_t<T>, std::nullptr_t>)
@@ -113,16 +115,29 @@ void write_json_value(Buffer& buffer, T&& value) {
   } else if constexpr (std::is_invocable_v<DecayedT, Buffer&>) {
     // inline raw JSON streaming support: `node("key", [&](Buffer& buf) { emit_obj(buf); })`
     value(buffer);
-  } else {
-    // Nested Documents and ArrayDocuments
-    static_assert(
-        requires { value.emit_value(buffer); },
-        "StackJson Error: Unsupported type passed to node(). "
-        "Values must be numbers, strings, bools, lambdas, or StackJson Documents/Arrays.");
-
-    if constexpr (requires { value.emit_value(buffer); }) {
-      value.emit_value(buffer);
+  } else if constexpr (requires { value.emit_value(buffer); }) {
+    // Nested Documents, ArrayDocuments, FixedFloat, RawJson
+    value.emit_value(buffer);
+  } else if constexpr (std::ranges::input_range<T>) {
+    // Any non-string C++ range (std::vector, std::array, std::span, std::list, std::views::*, etc.)
+    buffer.write("[");
+    bool first = true;
+    for (auto&& elem : value) {
+      if (!first) buffer.write(",");
+      if constexpr (std::is_fundamental_v<std::ranges::range_value_t<T>>) {
+        write_json_value(buffer, static_cast<std::ranges::range_value_t<T>>(elem));
+      } else {
+        write_json_value(buffer, std::forward<decltype(elem)>(elem));
+      }
+      first = false;
+      if (buffer.bad()) break;
     }
+    buffer.write("]");
+  } else {
+    static_assert(
+        false,
+        "StackJson Error: Unsupported type passed to node(). "
+        "Values must be numbers, strings, bools, ranges, lambdas, or StackJson Documents/Arrays.");
   }
 }
 

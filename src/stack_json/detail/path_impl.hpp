@@ -113,6 +113,7 @@ class StaticPath {
 
   // Forward arguments when extending the path
   template <typename... Args>
+    requires(sizeof...(Args) > 0 && (std::is_convertible_v<Args, std::string_view> && ...))
   auto operator()(Args&&... args) const {
     return append_impl(std::make_index_sequence<Depth>{}, std::forward<Args>(args)...);
   }
